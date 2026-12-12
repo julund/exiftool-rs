@@ -150,7 +150,7 @@ pub fn autoload(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>> {
     } else {
         let mut args = vec![autoload];
         args.extend(a.iter().cloned());
-        pl::at(8905);
+        pl::at(8909);
         call_aliased(it, "Image::ExifTool::DoAutoLoad", args, &a, 1, want)
     }
 }
@@ -285,7 +285,7 @@ pub fn get_matrix_structure(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec
 /// Returns: average sample rate (in Hz)
 pub fn calc_sample_rate(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (et, val_pt) = (arg(&a, 0), arg(&a, 1));
-    pl::at(9007);
+    pl::at(9011);
     let dat = pl::unpack("N*", &pl::sderef(&val_pt)?)?;
     let (mut num, mut dur) = (n(0), n(0));
     let mut i = 2usize;
@@ -297,7 +297,7 @@ pub fn calc_sample_rate(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Val
     if !(num.truthy() && dur.truthy() && et.get("MediaTS").truthy()) {
         return pl::ret_undef();
     }
-    pl::at(9015);
+    pl::at(9019);
     ret(pl::div(&pl::mul(&num, &et.get("MediaTS")), &dur)?)
 }
 
@@ -534,7 +534,7 @@ pub fn get_var_int(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
 
 fn get_var_int_impl(it: &mut Interp, data_pt: &Value, pos_arg: &mut Value, nn: &Value, default: &Value) -> ER<Value> {
     let pos = pos_arg.clone();
-    pl::at(9193);
+    pl::at(9197);
     let len = n(pl::sderef(data_pt)?.to_bytes().len() as i64);
     *pos_arg = pl::add(&pos, nn); // update current position
     if pl::gt(&pl::add(&pos, nn), &len) {
@@ -561,7 +561,7 @@ pub fn get_string(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
 }
 
 fn get_string_impl(_it: &mut Interp, data_pt: &Value, pos_arg: &mut Value) -> ER<Value> {
-    pl::at(9213);
+    pl::at(9217);
     let data = pl::sderef(data_pt)?.to_bytes();
     let len = n(data.len() as i64);
     let mut pos = pos_arg.clone();
@@ -614,6 +614,27 @@ fn printable_tag_id_impl(tag0: &Value, flag: &Value) -> ER<Value> {
     Ok(tag)
 }
 
+/// Parse an alternatives entity-group box value for verbose output.
+pub fn parse_alternatives(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
+    let (val, et) = (arg(&a, 0), arg(&a, 1));
+    if !et.get("OPTIONS").get("Verbose").truthy() || val.to_bytes().len() <= 12 {
+        return pl::ret_undef();
+    }
+    let vp = pl::sref(val.clone());
+    let num = get32u(it, &vp, n(8))?;
+    if 8 + 4 * num.to_i64() > val.to_bytes().len() as i64 {
+        return pl::ret_undef();
+    }
+    let id = get32u(it, &vp, n(4))?;
+    let mut alt = Vec::new();
+    for i in 0..num.to_i64() {
+        alt.push(get32u(it, &vp, n(8 + 4 * i))?);
+    }
+    let msg = cat(&[&et.get("INDENT"), &s("  Group "), &id, &s(" alternatives: "), &pl::join(" ", &alt), &s("\n")]);
+    m(it, &et, "VPrint", vec![n(1), msg])?;
+    pl::ret_undef()
+}
+
 /// Parse item location (iloc) box (ref ISO 14496-12:2015 pg.79)
 /// Inputs: 0) iloc data, 1) ExifTool ref
 /// Returns: undef, and fills in ExifTool ItemInfo hash
@@ -641,6 +662,8 @@ pub fn parse_item_location(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<V
     let nlen = ops::bit_and(&ops::shift_right(&siz, &n(8)), &n(0x0f));
     let nbas = ops::bit_and(&ops::shift_right(&siz, &n(4)), &n(0x0f));
     let nind = ops::bit_and(&siz, &n(0x0f));
+    let sizes = pl::sprintf("  Byte sizes: base=%s, offset=%s, len=%s, idx=%s\n", &[nbas.clone(), noff.clone(), nlen.clone(), nind.clone()]);
+    m(it, &et, "VPrint", vec![n(1), cat(&[&et.get("INDENT"), &sizes])])?;
     let num;
     let mut pos;
     if pl::lt(&ver, &n(2)) {
@@ -704,11 +727,15 @@ pub fn parse_item_location(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<V
             if verbose.truthy() {
                 let cm = item.get("ConstructionMethod");
                 let cm = if cm.is_undef() { s("") } else { cm };
-                let tail = pl::sprintf(" base=0x%x offset=0x%x len=0x%x\n", &[item.get("BaseOffset"), extent_offset.clone(), extent_length.clone()]);
+                let idx = if extent_index.is_undef() { s("") } else { pl::sprintf(" idx=0x%x", &[extent_index.clone()]) };
+                let tail = pl::sprintf(" base=0x%x offset=0x%x len=0x%x%s\n", &[item.get("BaseOffset"), extent_offset.clone(), extent_length.clone(), idx]);
                 let head = cat(&[&et.get("INDENT"), &s("  Item "), &id, &s(": const_meth=")]);
                 m(it, &et, "VPrint", vec![n(1), head, cm, tail])?;
             }
             extents.push(Value::new_array(vec![extent_index.clone(), extent_offset.clone(), extent_length.clone(), nlen.clone(), pl::sub(&pos, &nlen)]));
+            if !nlen.truthy() {
+                break;
+            }
             j = pl::add(&j, &n(1));
         }
         // save item location information keyed on 1-based item ID:
@@ -938,7 +965,7 @@ fn handle_item_info_impl(it: &mut Interp, et: &Value) -> ER<Value> {
         et.get_or_new_array("PATH").push(s("ItemInformation"));
         let cur_pos = raf_tell(it, &raf)?;
         let primary = et.get("PrimaryItem");
-        pl::at(9505);
+        pl::at(9531);
         m(it, &et, "VerboseDir", vec![s("Processing items from ItemInformation"), n(pl::hderef(&items)?.len() as i64)])?;
         for id in sorted_num_keys(&items) {
             let item = items.get(id.to_bytes());
@@ -1221,7 +1248,7 @@ fn handle_item_info_impl(it: &mut Interp, et: &Value) -> ER<Value> {
     // process the item properties now that we should know their associations and document numbers
     let ipc = et.get("ItemPropertyContainer");
     if ipc.truthy() {
-        pl::at(9690);
+        pl::at(9716);
         let ipc_list = pl::aderef(&ipc)?;
         let (dir_info, sub_table, proc) = (arg(&ipc_list, 0), arg(&ipc_list, 1), arg(&ipc_list, 2));
         et.set("IsItemProperty", n(1)); // set item property flag
@@ -1278,7 +1305,7 @@ fn quick_time_format_impl(flags: &Value, len: &Value) -> Value {
 pub fn process_meta_data(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (et, dir_info, tag_table_ptr) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
     let data_pt = dir_info.get("DataPt");
-    pl::at(9739);
+    pl::at(9765);
     let data = pl::sderef(&data_pt)?;
     let dir_len = n(data.to_bytes().len() as i64);
     let verbose = m(it, &et, "Options", vec![s("Verbose")])?;
@@ -1347,7 +1374,7 @@ pub fn process_sample_desc(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<V
     let dir_len = if dl.truthy() {
         dl
     } else {
-        pl::at(9793);
+        pl::at(9819);
         pl::sub(&n(pl::sderef(&data_pt)?.to_bytes().len() as i64), &pos)
     };
     if pl::gt(&pl::add(&pos, &n(8)), &dir_len) {
@@ -1401,7 +1428,7 @@ pub fn process_hybrid(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>
     let dir_len = if dl.truthy() {
         dl
     } else {
-        pl::at(9825);
+        pl::at(9851);
         pl::sub(&n(pl::sderef(&data_pt)?.to_bytes().len() as i64), &dir_start)
     };
     let end = pl::add(&dir_start, &dir_len);
@@ -1410,7 +1437,7 @@ pub fn process_hybrid(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>
     let mut child_pos = Value::Undef;
 
     while pl::le(&pos, &pl::sub(&end, &n(8))) {
-        pl::at(9832);
+        pl::at(9858);
         let tag = substr_w(it, &pl::sderef(&data_pt)?, &pl::add(&try_, &n(4)), Some(&n(4)))?;
         // look only for well-behaved tag ID's
         if re(r"[^\w ]", "").is_match(&tag) {
@@ -1451,7 +1478,7 @@ pub fn process_rights(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>
     let (et, dir_info, tag_table_ptr) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
     let data_pt = dir_info.get("DataPt");
     let data_pos = dir_info.get("Base");
-    pl::at(9869);
+    pl::at(9895);
     let data = pl::sderef(&data_pt)?;
     let dir_len = n(data.to_bytes().len() as i64);
     let opts = et.get("OPTIONS");
@@ -1495,7 +1522,7 @@ pub fn process_rights(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>
 pub fn process_nextbase(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (et, dir_info, tag_tbl) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
     let data_pt = dir_info.get("DataPt");
-    pl::at(9907);
+    pl::at(9933);
     let data = pl::sderef(&data_pt)?;
     m(it, &et, "VerboseDir", vec![s("Nextbase"), Value::Undef, n(data.to_bytes().len() as i64)])?;
     for c in re(r"(.*?): +(.*)\x0d", "").each(&data) {
@@ -1517,7 +1544,7 @@ pub fn process_nextbase(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Valu
 pub fn process_encoding_params(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (et, dir_info, tag_table_ptr) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
     let data_pt = dir_info.get("DataPt");
-    pl::at(9924);
+    pl::at(9950);
     let data = pl::sderef(&data_pt)?;
     let dir_len = data.to_bytes().len() as i64;
     m(it, &et, "VerboseDir", vec![s("Encoding Params"), pl::div(&n(dir_len), &n(8))?])?;
@@ -1540,7 +1567,7 @@ pub fn process_keys(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
 fn process_keys_impl(it: &mut Interp, a: &[Value]) -> ER<Vec<Value>> {
     let (et, dir_info, tag_table_ptr) = (arg(a, 0), arg(a, 1), arg(a, 2));
     let data_pt = dir_info.get("DataPt");
-    pl::at(9943);
+    pl::at(9969);
     let data = pl::sderef(&data_pt)?;
     let dir_len = data.to_bytes().len() as i64;
     let mut out = Value::Undef;
@@ -1648,7 +1675,7 @@ fn process_keys_impl(it: &mut Interp, a: &[Value]) -> ER<Vec<Value>> {
             // delete other languages too if they exist
             let other = old_info.get("OtherLang");
             if other.truthy() {
-                pl::at(10021);
+                pl::at(10047);
                 for k in pl::aderef(&other)? {
                     item_list.delete(k.to_bytes());
                 }
@@ -1697,7 +1724,7 @@ pub fn identify_trailers(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Val
 fn identify_trailers_impl(it: &mut Interp, raf: &Value) -> ER<Value> {
     let (mut trailer, mut next_trail, mut buff) = (Value::Undef, Value::Undef, Value::Undef);
     let (mut typ, mut len);
-    pl::at(10060);
+    pl::at(10086);
     let pos = raf_tell(it, raf)?;
     let mut offset = n(0); // positive offset back from end of file
     while raf_seek(it, raf, pl::sub(&n(-40), &offset), n(2))? && pl::num_eq(&raf_read(it, raf, &mut buff, n(40))?, &n(40)) {
@@ -1832,7 +1859,7 @@ fn process_mov_impl(it: &mut Interp, a: &[Value]) -> ER<Vec<Value>> {
         // (hack for the Insta360 X6)
         if !(size.truthy() || dir_info.get("DirStart").truthy()) {
             let sz = pl::unpack1("N", &tag)?;
-            pl::at(10143);
+            pl::at(10169);
             if pl::ge(&sz, &n(8)) && pl::le(&pl::add(&sz, &n(4)), &pl::length(&pl::sderef(&data_pt)?)) &&
                 re(r"^[a-zA-Z]{4}$", "").is_match(&substr_w(it, &pl::sderef(&data_pt)?, &n(8), Some(&n(4)))?)
             {
@@ -2867,6 +2894,7 @@ pub fn register(it: &mut Interp) {
     it.define_native("Image::ExifTool::QuickTime::GetString", get_string);
     it.define_native("Image::ExifTool::QuickTime::PrintableTagID", printable_tag_id);
     it.define_native("Image::ExifTool::QuickTime::ParseItemLocation", parse_item_location);
+    it.define_native("Image::ExifTool::QuickTime::ParseAlternatives", parse_alternatives);
     it.define_native("Image::ExifTool::QuickTime::ParseContentDescribes", parse_content_describes);
     it.define_native("Image::ExifTool::QuickTime::ParseItemInfoEntry", parse_item_info_entry);
     it.define_native("Image::ExifTool::QuickTime::ParseItemPropAssoc", parse_item_prop_assoc);

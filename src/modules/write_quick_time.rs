@@ -766,6 +766,38 @@ pub fn write_keys(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     ret(new_data) // return updated Keys box
 }
 
+fn group_ids_v(it: &mut Interp, data_pt: &Value, box_: &Value) -> ER<Value> {
+    let ids = Value::new_hash();
+    if !box_.truthy() { return Ok(ids); }
+    let mut pos = box_.at(0).to_i64();
+    let end = pos + box_.at(1).to_i64();
+    pos += if get32u(it, data_pt, n(pos))?.to_i64() == 1 { 16 } else { 8 };
+    while pos < end {
+        if pos + 8 > end { return Ok(Value::Undef); }
+        let mut len = get32u(it, data_pt, n(pos))?.to_i64();
+        let typ = pl::substr(&data_pt.deref(), pos + 4, Some(4));
+        let mut hdr = 8i64;
+        if len == 1 {
+            if pos + 16 > end { return Ok(Value::Undef); }
+            len = get64u(it, data_pt, n(pos + 8))?.to_i64();
+            hdr = 16;
+        }
+        if len < hdr || pos + len > end { return Ok(Value::Undef); }
+        if !typ.eq_str("free") && !typ.eq_str("skip") {
+            if typ.eq_str("uuid") { hdr += 16; }
+            if hdr + 12 > len { return Ok(Value::Undef); }
+            let id = get32u(it, data_pt, n(pos + hdr + 4))?;
+            ids.set(id.to_bytes(), n(1));
+        }
+        pos += len;
+    }
+    Ok(ids)
+}
+
+pub fn group_ids(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
+    ret(group_ids_v(it, &arg(&a, 0), &arg(&a, 1))?)
+}
+
 /// Write ItemInformation in HEIC files
 /// Inputs: 0) ExifTool ref, 1) dirInfo ref (with BoxPos entry), 2) output buffer ref
 /// Returns: mdat edit list ref (empty if nothing changed)
@@ -1004,7 +1036,7 @@ fn write_item_info_v(it: &mut Interp, et: &Value, dir_info: &Value, outfile: &Va
                 let p = pl::add(&pl::add(&box_pos.get("iloc").at(0), &n(8)), &len_pt);
                 if pl::num_eq(&nlen, &n(8)) {
                     set64u_at(it, nn.clone(), outfile, p)?;
-                } else if pl::le(&nn, &Value::Int(0xffffffff)) {
+                } else if pl::num_eq(&nlen, &n(4)) && pl::le(&nn, &Value::Int(0xffffffff)) {
                     set32u_at(it, nn.clone(), outfile, p)?;
                 } else {
                     error(it, et, s("Can't yet promote iloc length to 64 bits"))?;
@@ -1022,6 +1054,7 @@ fn write_item_info_v(it: &mut Interp, et: &Value, dir_info: &Value, outfile: &Va
 
     // add necessary metadata types if they didn't already exist
     let mut count_new = Value::Undef;
+    let mut group_ids = Value::Undef;
     let add = Value::new_hash();
     let used_id = Value::new_hash();
     for name in ["EXIF", "XMP"] {
@@ -1115,8 +1148,24 @@ fn write_item_info_v(it: &mut Interp, et: &Value, dir_info: &Value, outfile: &Va
                 type_ = Value::bytes(b"Exif\0");
                 mime = s("");
             }
-            last_id = pl::add(&last_id, &n(1));
+            if group_ids.is_undef() {
+                group_ids = group_ids_v(it, outfile, &box_pos.get("grpl"))?;
+                if group_ids.is_undef() {
+                    error(it, et, s("Invalid entity group box"))?;
+                    break;
+                }
+            }
+            loop {
+                last_id = pl::add(&last_id, &n(1));
+                if !group_ids.get(last_id.to_bytes()).truthy() { break; }
+            }
             let id = last_id.clone(); // use next highest available ID (so ID's in iinf are in order)
+            let iloc = box_pos.get("iloc");
+            let iloc_ver = get8u(it, outfile, pl::add(&iloc.at(0), &n(8)))?;
+            if pl::gt(&id, &Value::Int(0xffffffff)) || (pl::gt(&id, &n(0xffff)) && (!iref_ver.truthy() || pl::lt(&iloc_ver, &n(2)))) {
+                error(it, et, cat!("Can't create ", name, ". Item ID too large for iref or iloc"))?;
+                break;
+            }
             // add new infe entry to iinf box
             let mut nn = pl::add(&pl::add(&pl::add(&len_of(&type_), &len_of(&mime)), &len_of(&enc)), &n(16));
             if pl::lt(&id, &n(0x10000)) {
@@ -1138,8 +1187,6 @@ fn write_item_info_v(it: &mut Interp, et: &Value, dir_info: &Value, outfile: &Va
                 add.set("iref", pl::concat(&add.get("iref"), &p));
             }
             // add new entry to iloc table (see ISO14496-12:2015 pg.79)
-            let iloc = box_pos.get("iloc");
-            let iloc_ver = get8u(it, outfile, pl::add(&iloc.at(0), &n(8)))?;
             let siz = get16u(it, outfile, pl::add(&iloc.at(0), &n(12)))?; // get size information
             let noff = ops::shift_right(&siz, &n(12));
             let nlen = ops::bit_and(&ops::shift_right(&siz, &n(8)), &n(0x0f));
@@ -1555,7 +1602,7 @@ fn write_quick_time_v(it: &mut Interp, et: &Value, dir_info: &Value, tag_table_p
                 let pos = pl::sub(&raf_tell(it, &raf)?, &n(4));
                 // (this hack is for the Insta360 X6 which writes Movie-Meta as a fullbox)
                 size = pl::sub(&get32u(it, &pl::sref(tag.clone()), n(0))?, &n(8));
-                pl::at(1123);
+                pl::at(1166);
                 if pl::num_eq(&pos, &n(4)) && pl::ge(&size, &n(0)) && pl::le(&pl::add(&size, &n(12)), &len_of(&pl::sderef(&data_pt)?)) &&
                     pl::num_eq(&raf_read(it, &raf, &mut buff, n(4))?, &n(4)) && re(r"^[a-zA-Z]{4}$", "").is_match(&buff)
                 {
@@ -3267,6 +3314,7 @@ pub fn register(it: &mut Interp) {
     it.define_native("Image::ExifTool::QuickTime::WriteNextbase", write_nextbase);
     it.define_native("Image::ExifTool::QuickTime::WriteKeys", write_keys);
     it.define_native("Image::ExifTool::QuickTime::WriteItemInfo", write_item_info);
+    it.define_native("Image::ExifTool::QuickTime::GroupIDs", group_ids);
     it.define_native("Image::ExifTool::QuickTime::WriteQuickTime", write_quick_time);
     it.define_native("Image::ExifTool::QuickTime::WriteMOV", write_mov);
 }

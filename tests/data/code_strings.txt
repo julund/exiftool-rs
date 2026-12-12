@@ -3520,6 +3520,8 @@ PrintConv 11
 "$val g/dL"
 PrintConv 9
 "$val gr"
+PrintConv 10
+"$val hPa"
 PrintConv 9
 "$val if"
 PrintConv 12
@@ -5024,16 +5026,6 @@ RawConv 129
 
             (ref $val eq 'ARRAY' ? $$val[0] : $val) =~ /^(3ds Max)/ and $$self{Software} = $1;
             return $val;
-        
-RawConv 367
-
-            @grps = $self->GetGroup($$val{0});
-            my $image = $self->ExtractBinary($val[0], $val[1], 'PreviewJXL');
-            unless ($image =~ /^(Binary data|\xff\x0a|\0\0\0\x0cJXL \x0d\x0a......ftypjxl )/s) {
-                $self->Warn("$tag is not a valid JXL image",1);
-                return undef;
-            }
-            return \$image;
         
 RawConv 164
 
@@ -6652,6 +6644,14 @@ ValueConv 241
             # Optio A10 and A20 leave "200" off the year
             $val =~ /^(\d)(\d{2})(\d{2})$/ and return "200$1:$2:$3";
             return "Unknown ($val)";
+        
+ValueConv 263
+
+            $val =~ /^D:(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(.*)/ or return $val;
+            my $date = "$1:$2:$3 $4:$5:$6";
+            $date .= "$1:$2" if $7 =~ /^([-+]\d\d)'(\d\d)'/;
+            $date .= 'Z' if $7 =~ /^Z/;
+            return $date;
         
 ValueConv 150
 

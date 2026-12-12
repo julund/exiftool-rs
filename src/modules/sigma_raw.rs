@@ -317,8 +317,14 @@ pub fn write_x3f(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
                     let jraf = new_raf(it, rf(&buff))?;
                     let jpeg_info = hash(vec![("Parent", pl::s("X3F")), ("RAF", jraf), ("OutFile", rf(&new_data))]);
                     et.set("FILE_TYPE", pl::s("JPEG"));
+                    if let Value::ArrayRef(path) = et.get_or_new_array("PATH") {
+                        if path.borrow().is_empty() { path.borrow_mut().push(pl::s("JPEG")); } else { path.borrow_mut()[0] = pl::s("JPEG"); }
+                    }
                     let success = pl::method(it, &et, "WriteJPEG", vec![jpeg_info])?;
                     et.set("FILE_TYPE", pl::s("X3F"));
+                    if let Value::ArrayRef(path) = et.get_or_new_array("PATH") {
+                        if path.borrow().is_empty() { path.borrow_mut().push(pl::s("X3F")); } else { path.borrow_mut()[0] = pl::s("X3F"); }
+                    }
                     call(it, "SetByteOrder", vec![pl::s("II")])?;
                     if !(success.truthy() && val(&new_data).truthy()) {
                         return err("Error writing X3F JpgFromRaw");

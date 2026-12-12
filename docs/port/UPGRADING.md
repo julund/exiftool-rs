@@ -1,6 +1,6 @@
 # Moving the port to a new ExifTool release
 
-The port follows one ExifTool release (`EXIFTOOL_VERSION`, today 13.66).
+The port follows one ExifTool release (`EXIFTOOL_VERSION`, today 13.68).
 Most of a release comes with the regenerated dumps: the tables and their
 Perl strings, the anonymous subs of the tables, the module-level data, the
 Lang modules. What does not is the code: every named sub of ExifTool and
@@ -169,6 +169,15 @@ The other tests whose expected values are ExifTool's (`api_*`,
 `tests/data/expected*`) say which release they were taken from: when
 NEW's output differs, take the new output from NEW's Perl (not from the
 port), update the test, and list each change in the commit message.
+
+## 13.66 to 13.68 (2026-12-12)
+
+Regenerated the embedded tables and ported the 18 native changes reported by
+`upgrade_diff.py`. Highlights include case-normalized user parameters,
+composite-value guards, symlink-aware output checks, MPEG continuation,
+Photoshop 2026 64-bit resources and Notes annotations, HEIF alternatives and
+entity-group ID handling, Sigma preview path tracking, standard XMP location
+warnings, and marking run-time Composite tags explicitly.
 
 ## 13.60 to 13.61 (2026-11-05, commit 9b8664d)
 

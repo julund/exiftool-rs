@@ -407,14 +407,20 @@ pub fn process_jpeg2000_box(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<
     let is_image_data = crate::runtime::lex_hash(it, MODULE, "isImageData");
 
     if data_pt.truthy() {
-        // save C2PA JUMBF as a block if requested
-        if dir_name.eq_str("JUMBF") && et.get("REQ_TAG_LOOKUP").get("jumbf").truthy() && !dir_info.get("NoBlockSave").truthy() {
-            pl::at(1046);
-            if dir_start.truthy() || _dir_len.to_bytes() != pl::length(&pl::sderef(&data_pt)?).to_bytes() {
-                let dat = pl::substr(&pl::sderef(&data_pt)?, dir_start.to_i64(), Some(_dir_len.to_i64()));
-                m(it, &et, "FoundTag", vec![pl::s("JUMBF"), pl::sref(dat)])?;
-            } else {
-                m(it, &et, "FoundTag", vec![pl::s("JUMBF"), data_pt.clone()])?;
+        if et.get("IsWriting").truthy() {
+            // hack necessary to write Jpeg2000 directory in other file types
+            if !outfile.truthy() {
+                outfile = n(1);
+            }
+        } else {
+            // save C2PA JUMBF as a block if requested
+            if dir_name.eq_str("JUMBF") && et.get("REQ_TAG_LOOKUP").get("jumbf").truthy() && !dir_info.get("NoBlockSave").truthy() {
+                if dir_start.truthy() || _dir_len.to_bytes() != pl::length(&pl::sderef(&data_pt)?).to_bytes() {
+                    let dat = pl::substr(&pl::sderef(&data_pt)?, dir_start.to_i64(), Some(_dir_len.to_i64()));
+                    m(it, &et, "FoundTag", vec![pl::s("JUMBF"), pl::sref(dat)])?;
+                } else {
+                    m(it, &et, "FoundTag", vec![pl::s("JUMBF"), data_pt.clone()])?;
+                }
             }
         }
     } else {
@@ -484,7 +490,7 @@ pub fn process_jpeg2000_box(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<
             }
             break;
         }
-        pl::at(1096);
+        pl::at(1101);
         box_len = pl::unpack1(&format!("x{} N", pos.to_i64()), &pl::sderef(&data_pt)?)?; // (length includes header and data)
         box_id = pl::substr(&pl::sderef(&data_pt)?, pl::add(&pos, &n(4)).to_i64(), Some(4));
         // (ftbl box contains flst boxes with absolute file offsets, not currently handled)
@@ -521,7 +527,7 @@ pub fn process_jpeg2000_box(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<
                 err = pl::s("");
                 break;
             }
-            pl::at(1126);
+            pl::at(1131);
             let hl = pl::unpack(&format!("x{} N2", pos.to_i64()), &pl::sderef(&data_pt)?)?;
             let (hi, lo) = (arg(&hl, 0), arg(&hl, 1));
             if hi.truthy() {
@@ -877,7 +883,7 @@ pub fn get_bits(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     while nb != 0 {
         nb -= 1;
         let mut i = 0;
-        pl::at(1385);
+        pl::at(1390);
         pl::aderef(&arr)?; // ($i<@$a dies unless $a is an ARRAY ref)
         while i < arr.len() {
             // consume bits LSB first
@@ -913,7 +919,7 @@ pub fn process_brotli(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>
     let (et, dir_info, tag_table_ptr) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
     let data_pt = dir_info.get("DataPt");
 
-    pl::at(1410);
+    pl::at(1415);
     if !pl::gt(&pl::length(&pl::sderef(&data_pt)?), &n(4)) {
         return ret(n(0));
     }
@@ -1028,7 +1034,7 @@ pub fn process_brotli(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>
 pub fn process_jxl_codestream(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (et, dir_info, mut tag_tbl) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
     let data_pt = dir_info.get("DataPt");
-    pl::at(1487);
+    pl::at(1492);
     let data = pl::sderef(&data_pt)?;
 
     if !re(r"^(\0\0\0\0)?\xff\x0a", "").is_match(&data) {
@@ -1095,7 +1101,7 @@ pub fn process_jumbf(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>>
     let mut hdr = Value::Undef;
 
     // check to be sure this is a valid JPG2000 file
-    pl::at(1543);
+    pl::at(1548);
     if !(read_eq(it, &raf, &mut hdr, &n(20))? && seek(it, &raf, n(0), 0)?) {
         return ret(n(0));
     }
@@ -1121,7 +1127,7 @@ pub fn process_jp2(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
         let mut hdr = Value::Undef;
 
         // check to be sure this is a valid JPG2000 file
-        pl::at(1567);
+        pl::at(1572);
         if !read_eq(it, &raf, &mut hdr, &n(12))? {
             return ret(n(0));
         }
@@ -1213,7 +1219,7 @@ pub fn process_jxl(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let outfile = dir_info.get("OutFile");
     let (mut hdr, mut buff) = (Value::Undef, Value::Undef);
 
-    pl::at(1630);
+    pl::at(1635);
     if !read_eq(it, &raf, &mut hdr, &n(12))? {
         return ret(n(0));
     }

@@ -408,8 +408,8 @@ pub fn program(it: &mut Interp, _a: Vec<Value>, _want: Want) -> ER<Vec<Value>> {
     // }
     it.add_end_sub("main::Cleanup");
 
-    // my $version = '13.66';
-    set(it, "version", s("13.66"));
+    // my $version = '13.68';
+    set(it, "version", s("13.68"));
 
     // $^W = 1;    # enable global warnings
     it.set_scalar("main::^W", n(1));

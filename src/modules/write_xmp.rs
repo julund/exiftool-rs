@@ -1240,6 +1240,18 @@ pub(crate) fn write_xmp_v(it: &mut Interp, et: &Value, dir_info: &Value, tag_tab
     if dir_len.is_undef() && data_pt.truthy() {
         dir_len = pl::length(&data_pt.deref());
     }
+    // avoid writing XMP in a non-standard location when StrictXMP is set
+    let std_path = pl::pkg_hash(it, "Image::ExifTool::XMP::stdPath").get(et.get("FILE_TYPE").to_bytes());
+    if std_path.truthy() {
+        let path = pl::join("-", &et.get("PATH").items());
+        if path.to_bytes() != std_path.to_bytes() {
+            if et.get("OPTIONS").get("StrictXMP").truthy() {
+                meth(it, et, "Warn", vec![cat!("Not editing non-standard XMP at ", path)])?;
+                return Ok(Value::Undef);
+            }
+            meth(it, et, "Warn", vec![cat!("Editing non-standard XMP at ", path)])?;
+        }
+    }
     let nsu = ns_uri(it);
     //
     // extract existing XMP information into %capture hash

@@ -5,7 +5,7 @@
 
 A CLI-focused fork of
 [Le-Syl21/exiftool-rs](https://github.com/Le-Syl21/exiftool-rs), a faithful
-Rust port of [ExifTool](https://exiftool.org/) 13.66. It reads, writes and
+Rust port of [ExifTool](https://exiftool.org/) 13.68. It reads, writes and
 edits metadata in image, audio, video and document files without requiring a
 Perl installation.
 
@@ -18,16 +18,16 @@ see [Attribution](#attribution).
 ## Versioning
 
 The crate version mirrors ExifTool as `EXIFTOOL_MAJOR.EXIFTOOL_MINOR.PORT_REVISION`:
-`13.66.0` is the first exiftool-rs release for ExifTool 13.66, and a later
-Rust-port or packaging fix on that baseline is `13.66.1`. Moving to ExifTool
-13.67 resets the revision, producing `13.67.0`. The public Rust API remains
+`13.68.0` is the first exiftool-rs release for ExifTool 13.68, and a later
+Rust-port or packaging fix on that baseline is `13.68.1`. Moving to ExifTool
+13.69 resets the revision, producing `13.69.0`. The public Rust API remains
 compatible throughout an ExifTool major series.
 
 This fork is distributed from GitHub rather than a package registry. Rust
 consumers can pin this repository directly:
 
 ```toml
-exiftool-rs = { git = "https://github.com/julund/exiftool-rs", tag = "v13.66.0" }
+exiftool-rs = { git = "https://github.com/julund/exiftool-rs", tag = "v13.68.0" }
 ```
 
 ## Development flow
@@ -74,7 +74,7 @@ currently unsigned.
 
 ## Features
 
-- **ExifTool 13.66 itself**: every format, tag table, conversion, option and
+- **ExifTool 13.68 itself**: every format, tag table, conversion, option and
   message is ExifTool's, run from its own code. ExifTool's test suite
   (`t/*.t`: 114 scripts, 604 tests) passes unchanged, every test image
   extracts identically, and the CLI is compared with Perl's `exiftool` case
@@ -110,7 +110,7 @@ exiftool-rs runs ExifTool's own code, so what it reads, prints and writes is Exi
 
 ## Supported Formats
 
-Every format ExifTool 13.66 reads and writes, with ExifTool's maker notes and
+Every format ExifTool 13.68 reads and writes, with ExifTool's maker notes and
 timed metadata (`-ee`): `exiftool-rs -listf` lists the readable types,
 `exiftool-rs -listwf` the writable ones, as `exiftool` does. Through the Rust
 API, the `extra-writers` feature also writes MP3/AIFF (ID3), FLAC, Ogg, Opus
@@ -143,7 +143,7 @@ for tag in &tags {
 ```bash
 # Install this fork's CLI from a version tag
 cargo install --git https://github.com/julund/exiftool-rs \
-  --tag v13.66.0 --locked --bin exiftool-rs
+  --tag v13.68.0 --locked --bin exiftool-rs
 
 # Read metadata
 exiftool-rs photo.jpg
@@ -192,7 +192,7 @@ Tag descriptions and PrintConv values are ExifTool's own translations (e.g. `Ori
 
 ## CLI Options
 
-Every option of ExifTool 13.66's `exiftool` application (`exiftool-rs -h`; [docs/port/CLI.md](docs/port/CLI.md)). The most used:
+Every option of ExifTool 13.68's `exiftool` application (`exiftool-rs -h`; [docs/port/CLI.md](docs/port/CLI.md)). The most used:
 
 | Option | Description |
 |--------|-------------|
@@ -226,7 +226,7 @@ Every option of ExifTool 13.66's `exiftool` application (`exiftool-rs -h`; [docs
 ## Testing
 
 ```bash
-# The crate's tests. Those that need Perl ExifTool's source tree (13.66) read
+# The crate's tests. Those that need Perl ExifTool's source tree (13.68) read
 # it from $EXIFTOOL_DIR, or ../exiftool next to this repository, and are
 # skipped without it.
 EXIFTOOL_DIR=/path/to/exiftool cargo test --release
@@ -242,7 +242,7 @@ PORT_BIN=$PWD/target/release/exiftool-rs python3 -I scripts/compare_cli.py /path
 
 `src/bin/parity` (feature `parity`, needs `perl`, plus `curl` and `tar` to
 fetch the pinned ExifTool release into `target/parity/`) runs exiftool-rs and
-Perl ExifTool 13.66 over the corpus in `tests/images/` and compares them. The
+Perl ExifTool 13.68 over the corpus in `tests/images/` and compares them. The
 report is generated locally at `reports/parity/index.html`; CI runs the same
 command, uploads the directory as a downloadable workflow artifact, and
 publishes it at the [browser-readable parity report](https://julund.github.io/exiftool-rs/).

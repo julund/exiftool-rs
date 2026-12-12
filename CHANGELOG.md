@@ -2,6 +2,14 @@
 
 All notable changes to `exiftool-rs` are documented here.
 
+## [13.68.0] - 2026-12-12
+
+### Changed
+
+- Updated the complete port from ExifTool 13.66 to 13.68, including refreshed
+  embedded tables and native changes for composite values, Photoshop notes,
+  HEIF entity groups, non-standard XMP locations, and MPEG stream parsing.
+
 ## [13.66.0] - 2026-12-12
 
 ### Changed

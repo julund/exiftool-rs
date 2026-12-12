@@ -12,7 +12,7 @@ both tools and verified by re-reading the outputs, summarised per format and
 detailed per file and case.
 
     parity --dump | python3 scripts/parity_report.py \
-        --rs 13.68.0 --exiftool 13.68 > reports/parity/index.html
+        --rs CRATE_VERSION --exiftool EXIFTOOL_VERSION > reports/parity/index.html
 """
 import argparse
 import html

@@ -1,8 +1,8 @@
 # Porting the exiftool application
 
-The `exiftool` script of ExifTool 13.68 (`../exiftool/exiftool`, 5082 lines
-before `__END__`) is ported to Rust in `src/cli/`, with the method of
-PORTING.md: faithful, sub by sub, judged at every step against Perl.
+The `exiftool` script from the pinned ExifTool release is ported to Rust in
+`src/cli/`, using the method in PORTING.md: faithful, sub by sub, judged at
+every step against Perl.
 
 ## How the port runs while it is under way
 
@@ -43,7 +43,7 @@ makes the CLI judge run it.
 
 With `-stay_open True -@ -`, stdin is read incrementally: each command is
 processed as soon as its `-executeN` line arrives, without waiting for stdin
-to close. EOF on piped stdin ends stay-open mode, matching ExifTool 13.68.
+to close. EOF on piped stdin ends stay-open mode, matching ExifTool.
 The CLI integration test exercises two commands on the same live pipe.
 
 ### The contract between `options.rs` and `program.rs`
@@ -95,8 +95,8 @@ where the script's `if` is.
 From the repository's root, all three must pass before every commit:
 
 ```sh
-sh scripts/run_suite.sh /home/sylvain/dev/exiftool       # 114 scripts, 114 pass, 604/604 tests ok
-sh scripts/compare_images.sh /home/sylvain/dev/exiftool  # 194 identical, 0 different
+sh scripts/run_suite.sh /home/sylvain/dev/exiftool       # all upstream tests pass
+sh scripts/compare_images.sh /home/sylvain/dev/exiftool  # all images identical
 python3 -I scripts/compare_cli.py /home/sylvain/dev/exiftool   # no new differences
 ```
 
@@ -125,21 +125,22 @@ needs a Perl module the host's Perl lacks, are told apart by their kind:
 
 ### `-ver -v`
 
-`-ver` alone prints `13.68` as Perl does (scripts read it); with `-v` the
-lines that describe perl and its optional modules are the port's own:
+`-ver` alone prints the pinned `EXIFTOOL_VERSION` as Perl does (scripts read
+it); with `-v`, the lines describing Perl and its optional modules are the
+port's own. The exact versions come from the build rather than this document:
 
 ```
-exiftool-rs version 13.68.0 (port of ExifTool 13.68)
-Rust version 1.99.1 (x86_64-unknown-linux-gnu)
+exiftool-rs version <crate version> (port of ExifTool <EXIFTOOL_VERSION>)
+Rust version <toolchain version> (<target>)
 Platform: linux
 Included libraries:
   Perl interpreter             own Rust implementation (perl 5.38 semantics)
-  Perl regular expressions     own Rust implementation, based on pcre2 0.2.11 (PCRE2 10.46, C, static)
+  Perl regular expressions     own Rust implementation, based on pcre2 ...
   ...
-  POSIX::strptime              own Rust implementation, based on libc 0.2.191 (the C library's strptime)
+  POSIX::strptime              own Rust implementation, based on libc ...
   ...
-  File::StatX                  own Rust implementation, based on libc 0.2.191 (statx)
-  Memory allocator             rusty_alloc 2.2.7
+  File::StatX                  own Rust implementation, based on libc ...
+  Memory allocator             rusty_alloc ...
 ```
 
 The optional modules are those of the script's `@recommends` that the port

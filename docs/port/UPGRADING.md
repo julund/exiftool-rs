@@ -1,6 +1,7 @@
 # Moving the port to a new ExifTool release
 
-The port follows one ExifTool release (`EXIFTOOL_VERSION`, today 13.68).
+The port follows one ExifTool release, recorded as `EXIFTOOL_VERSION` in
+`src/api/mod.rs`.
 Most of a release comes with the regenerated dumps: the tables and their
 Perl strings, the anonymous subs of the tables, the module-level data, the
 Lang modules. What does not is the code: every named sub of ExifTool and
@@ -140,11 +141,11 @@ Notes on the judges:
   one.
 - Known differences that do not come from a release, listed in the case
   files' headers (`-k`/`-pause`: the port has no Term::ReadKey). ExifTool
-  13.61 also renders one undocumented binary Minolta MakerNote value
-  differently when `-j -a -u -G1 -n` forces unknown binary tags into JSON
-  text; the extracted bytes are identical with `-b`. A case that differs
-  once and not when run alone (`compare_cli.py NEW FILTER`) is timing, not
-  a difference.
+  The pinned Perl release also renders one undocumented binary Minolta
+  MakerNote value differently when `-j -a -u -G1 -n` forces unknown binary
+  tags into JSON text; the extracted bytes are identical with `-b`. A case
+  that differs once and not when run alone (`compare_cli.py NEW FILTER`) is
+  timing, not a difference.
 
 The Perl oracles of the root crate's tests (`tests/expected*`, which the
 port's api_regression.rs reads too) come from ExifTool. Regenerate them

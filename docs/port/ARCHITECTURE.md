@@ -1,4 +1,4 @@
-# exiftool-rs: faithful port of ExifTool 13.68
+# exiftool-rs: faithful port of ExifTool
 
 The goal is a Rust clone of Perl ExifTool. It must cover everything ExifTool
 does, give identical output for every command and every argument, and run
@@ -7,11 +7,11 @@ Each Rust module mirrors one Perl file, keeping its names and structure, so
 any Rust function can be compared with the Perl sub it comes from. When
 ExifTool releases a new version, the port takes its diff file by file.
 
-Reference contract: `lib/Image/ExifTool/README` (1187 lines), Phil Harvey's
+Reference contract: `lib/Image/ExifTool/README`, Phil Harvey's
 specification of every table key, tagInfo key and flag. Study data used for
 this document is in this folder: `inv.txt` (per-file inventory), `deps.txt`
-(module dependencies), `uniq.txt` (the 3,420 distinct Perl strings embedded
-in tables) and `scan.pl` (the runtime table walker).
+(module dependencies), `uniq.txt` (the distinct Perl strings embedded in
+tables) and `scan.pl` (the runtime table walker).
 
 ## 1. What there is to port
 
@@ -171,8 +171,8 @@ The high-level Rust API (`ExifTool`, `Options`, `Tag`, `extract_info`,
 
 ## 6. Tests
 
-1. **ExifTool's own suite** (`t/*.t`): 114 files, about 603 tests and 450
-   golden `.out` files. They are ported with a Rust equivalent of
+1. **ExifTool's own suite** (`t/*.t`) and its golden `.out` files. They are
+   ported with a Rust equivalent of
    `t/TestLib.pm`: `check`, `writeCheck`, `testVerbose`, `binaryCompare`,
    and `nearEnough` copied as is. Each module lands with its `.t` tests
    passing.
@@ -189,7 +189,8 @@ The high-level Rust API (`ExifTool`, `Options`, `Tag`, `extract_info`,
    format, and a slowdown fails the gate. Parity output is rendered by
    `scripts/parity_report.py` to `reports/parity/index.html`, retained by CI
    as an artifact and deployed to this fork's GitHub Pages site.
-5. **Engine coverage**: the 3,420 table strings, as described in section 3.
+5. **Engine coverage**: the generated corpus of table strings described in
+   section 3.
 
 ## 7. Order
 

@@ -32,7 +32,7 @@
 #   ./scripts/gen_group_baselines.sh [path/to/exiftool/dir]
 #
 # Default Perl ExifTool location: /home/sylvain/dev/exiftool (run `perl exiftool`
-# from inside that directory). Current oracle version: 13.59.
+# from inside that directory). Use the release pinned by `EXIFTOOL_VERSION`.
 
 set -uo pipefail
 

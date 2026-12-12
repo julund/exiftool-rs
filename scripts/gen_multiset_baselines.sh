@@ -44,7 +44,7 @@
 #   ./scripts/gen_multiset_baselines.sh [path/to/exiftool/dir]
 #
 # Default Perl ExifTool location: /home/sylvain/dev/exiftool (run `perl exiftool`
-# from inside that directory). Current oracle version: 13.59.
+# from inside that directory). Use the release pinned by `EXIFTOOL_VERSION`.
 #
 # NOTE: ZIP-based containers (OOXML.docx, OpenDoc.ods, iWork.numbers,
 # CaptureOne.eip) need the Perl module Archive::Zip. Verify with

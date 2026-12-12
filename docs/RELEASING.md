@@ -17,11 +17,11 @@ Later Rust-port, dependency, or packaging releases on the same
 baseline increment that revision. Moving to a new ExifTool baseline resets it
 to `0`.
 
-Examples:
+For example, if the ExifTool baseline is `M.N`:
 
-- `13.68.0`: first release based on ExifTool 13.68
-- `13.68.1`: follow-up port release, still based on ExifTool 13.68
-- `13.69.0`: first release after upgrading to ExifTool 13.69
+- `M.N.0` is the first release for that baseline.
+- `M.N.1` is a follow-up port release on the same baseline.
+- `M.(N+1).0` is the first release after upgrading to the next baseline.
 
 Keep the version synchronized in every place checked by the build and CI,
 including `Cargo.toml`, `Cargo.lock`, `src/api/mod.rs`, CLI version metadata,
@@ -51,7 +51,7 @@ After release-only corrections, bring any resulting `main` changes back into
 5. Merge `dev` into `main` without rewriting the tested history.
 6. Confirm that `Cargo.toml` contains the exact version being released.
 7. Create an annotated tag named `v<VERSION>` on the release commit, for
-   example `v13.68.0`.
+   example `v<CRATE_VERSION>`.
 8. Push `main` and the tag. The tag workflow builds, verifies, and publishes
    the release artifacts.
 

@@ -227,17 +227,19 @@ pub fn parse_pid(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     } else if pl::num_eq(&type_, &n(0x81)) || pl::num_eq(&type_, &n(0x87)) || pl::num_eq(&type_, &n(0x91)) {
         // AC-3 audio
         parse_ac3_audio(it, vec![et.clone(), data_pt.clone()], Want::Void)?;
-    } else if pl::num_eq(&type_, &n(0x15)) {
-        // packetized metadata (look for MISB code starting after 5-byte header)
+    } else if pl::num_eq(&type_, &n(0x06)) || pl::num_eq(&type_, &n(0x15)) {
+        // packetized metadata (look for MISB code, possibly starting after 5-byte header)
         pl::at(357);
-        if re(r"^.{5}\x06\x0e\x2b\x34", "s").is_match(&pl::sderef(&data_pt)?) {
+        if let Some(c) = re(r"^(.{5})?\x06\x0e\x2b\x34", "s").m(&pl::sderef(&data_pt)?) {
             let tbl = call(it, "GetTagTable", vec![pl::s("Image::ExifTool::MISB::Main")])?;
-            more = pl::call(it, "Image::ExifTool::MISB::ParseMISB", vec![et.clone(), data_pt.clone(), tbl])?;
+            let start = if cap(&c, 1).truthy() { 5 } else { 0 };
+            more = pl::call(it, "Image::ExifTool::MISB::ParseMISB", vec![et.clone(), data_pt.clone(), tbl, n(start)])?;
             let ee = opts.get("ExtractEmbedded");
             if !ee.truthy() {
                 more = n(0); // extract from only the first packet unless ExtractEmbedded is used
+                m(it, &et, "Warn", vec![pl::s("Use the ExtractEmbedded option to extract all timed metadata"), n(7)])?;
             } else if pl::gt(&ee, &n(2)) {
-                more = n(1); // read past unknown 0x15 packets if ExtractEmbedded > 2
+                more = n(1); // read past unknown packets if ExtractEmbedded > 2
             }
         }
     // still have a lot of questions about how to decode this...
@@ -258,7 +260,7 @@ pub fn parse_pid(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
 /// The `$type < 0` branch of ParsePID (GPS from dashcam streams): the new `$more`.
 fn parse_pid_gps(it: &mut Interp, et: &Value, pid: &Value, data_pt: &Value) -> ER<Value> {
     let mut more = n(0);
-    pl::at(374);
+    pl::at(378);
     let data = pl::sderef(data_pt)?;
     let qt_stream = "Image::ExifTool::QuickTime::Stream";
     if let Some(c) = re(r"^(.{164})?(.{24})A[NS][EW]", "s").m(&data) {
@@ -589,43 +591,49 @@ pub fn process_m2ts(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
     let table_id_h = lex_hash(it, "tableID");
     let no_syntax = lex_hash(it, "noSyntax");
 
-    // read enough to guarantee 2 sync bytes
-    if !pl::num_eq(&read(it, &raf, &mut buff, n(383))?, &n(383)) {
+    // read enough to guarantee 4 full packets
+    if !pl::num_eq(&read(it, &raf, &mut buff, n(768))?, &n(768)) {
         return ret(n(0));
     }
-    // test for magic number (sync byte is the only thing we can safely check)
-    let Some(c) = re(r"^(.{0,190}?)\x47(.{187}|.{191})\x47", "s").m(&buff) else { return ret(n(0)) };
-    let mut tc_len = pl::length(&cap(&c, 2)).to_i64() - 187; // (length of timecode = 0 or 4 bytes)
-    let mut start = pl::length(&cap(&c, 1)).to_i64() - tc_len;
-    let mut p_len;
-    let read_size;
-    // we may need to try the validation twice to handle the edge case
-    // where the first byte of a timecode is 0x47 and we were fooled
-    // into thinking there was no timecode
-    'try_: loop {
-        if start < 0 {
-            start += 192; // (if all or part of first timecode was missing)
-        }
-        p_len = 188 + tc_len;
-        let rs = 64 * p_len; // size of our read buffer
-        m(it, &raf, "Seek", vec![n(start), n(0)])?; // rewind to start
-        if !pl::ge(&read(it, &raf, &mut buff, n(rs))?, &n(p_len * 4)) {
-            return ret(n(0)); // require at least 4 packets
-        }
-        // validate the sync byte in the next 3 packets
-        for j in 1..4 {
-            if pl::substr(&buff, tc_len + p_len * j, Some(1)).eq_str("G") {
-                continue; // (0x47)
-            }
-            if tc_len != 0 {
-                return ret(n(0));
-            }
+    // `$buff =~ /^.{$pos}\x47(.{$gap}\x47){3}/s`: a sync byte at $pos and in
+    // the next 3 packets
+    let bytes = buff.to_bytes();
+    let sync4 = |pos: usize, gap: usize| (0..4).all(|k| bytes.get(pos + k * (gap + 1)) == Some(&0x47));
+    // validate the first 4 packet sync bytes
+    let tmp = pl::substr(&buff, 0, Some(192)).to_bytes();
+    let mut start: i64;
+    let tc_len: i64;
+    let mut from = 0usize;
+    loop {
+        let Some(p) = tmp[from..].iter().position(|b| *b == 0x47) else { return ret(n(0)) };
+        start = (from + p) as i64;
+        from += p + 1;
+        if sync4(start as usize, 191) {
             tc_len = 4;
-            start -= 4;
-            continue 'try_;
+            break;
         }
-        read_size = rs;
-        break; // success!
+        if sync4(start as usize, 187) {
+            tc_len = 0;
+            break;
+        }
+    }
+    // handle the case where all 4 of the first timecodes contained 0x47 in the same location
+    // (`$buff =~ /^.{$start}(.{1,4})\x47.{191}\x47.{191}\x47.{191}\x47/s`, greedy)
+    if tc_len == 4 {
+        if let Some(k) = (1..=4usize).rev().find(|k| sync4(start as usize + k, 191)) {
+            start += k as i64;
+        }
+    }
+    drop(bytes);
+    start -= tc_len;
+    if start < 0 {
+        start += 192; // (if all or part of first timecode was missing)
+    }
+    let p_len = 188 + tc_len;
+    let read_size = 64 * p_len; // size of our read buffer
+    m(it, &raf, "Seek", vec![n(start), n(0)])?; // rewind to start
+    if !pl::ge(&read(it, &raf, &mut buff, n(read_size))?, &n(p_len * 4)) {
+        return ret(n(0)); // require at least 4 packets
     }
     // (use M2T instead of M2TS just as an indicator that there is no timecode)
     m(it, &et, "SetFileType", vec![pl::s(if tc_len != 0 { "M2TS" } else { "M2T" })])?;
@@ -995,11 +1003,14 @@ pub fn process_m2ts(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
                         }
                         let desc = pl::substr(&buf2, pos + j, Some(descriptor_length));
                         j += descriptor_length;
+                        // interested in any stream with a 'KLVA' descriptor
+                        if pl::str_eq(&desc, "KLVA") && !hget(&did_pid, elementary_pid).truthy() {
+                            hset(&need_pid, elementary_pid, n(1));
+                        }
                         if verb2 {
                             let mut dstr = desc.clone();
                             escape_desc(&mut dstr);
-                            let fmt = cat(&[&pl::s("    ES Descriptor: Type=0x%.2x \""), &dstr, &pl::s("\"\n")]);
-                            out_print(it, &out, pl::sprintf_v(&fmt, &[n(descriptor_tag)]))?;
+                            out_print(it, &out, pl::sprintf_v(&pl::s("    ES Descriptor: Type=0x%.2x \"%s\"\n"), &[n(descriptor_tag), dstr]))?;
                         }
                         // parse type-specific descriptor information (once)
                         if !hget(&did_pid, pid).truthy() && descriptor_tag == 0x81 {

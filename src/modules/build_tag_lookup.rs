@@ -296,6 +296,8 @@ fn new_body(it: &mut Interp, a: Vec<Value>) -> ER<Vec<Value>> {
     let struct_lookup = Value::new_hash();
     let write_pseudo = Value::new_array(vec![]);
     let dup_xmp_tag = Value::new_hash();
+    let desc_lookup = Value::new_hash();
+    let name_lookup = Value::new_hash();
     self_.set("TAG_NAME_INFO", tag_name_info.clone());
     self_.set("ID_LOOKUP", id.clone());
     self_.set("LONG_ID", long_id.clone());
@@ -520,6 +522,12 @@ fn new_body(it: &mut Interp, a: Vec<Value>) -> ER<Vec<Value>> {
                 if tag_info.get("Hook").truthy() && tag_info.get("Unknown").truthy() {
                     pl::warn(it, &format!("Warning: Unknown tag with Hook - {} {}\n", short.to_text(), name.to_text()))?;
                 }
+                if !tag_info.get("Min").is_undef() && !tag_info.get("Max").is_undef() && pl::ge(&tag_info.get("Min"), &tag_info.get("Max")) {
+                    pl::warn(it, &format!("Warning: Min must be less than Max - {} {}\n", short.to_text(), name.to_text()))?; // (MISB tags)
+                }
+                if format.truthy() && pl::str_eq(&format, "IMAPB") && !(!tag_info.get("Min").is_undef() && !tag_info.get("Max").is_undef()) {
+                    pl::warn(it, &format!("IMAPB type must define Min and Max - {} name\n", short.to_text()))?;
+                }
                 // accumulate information for consistency check of BinaryData tables
                 if process_binary_data && table.get("WRITABLE").truthy() {
                     // can't currently write tag if Condition accesses $valPt
@@ -616,10 +624,32 @@ fn new_body(it: &mut Interp, a: Vec<Value>) -> ER<Vec<Value>> {
                     pl::warn(it, &format!("Need Description for {} DateTimeOriginal\n", short.to_text()))?;
                 }
                 // validate Description (can't contain special characters)
-                if tag_info.get("Description").truthy() && !eq(&tag_info.get("Description"), &escape_html(it, &tag_info.get("Description"))?) {
-                    // this is a problem because the Escape option currently only
-                    // escapes descriptions if the default Lang option isn't default
-                    pl::warn(it, &format!("{} description contains special characters!\n", name.to_text()))?;
+                let mut desc = tag_info.get("Description");
+                if desc.truthy() {
+                    if !eq(&desc, &escape_html(it, &tag_info.get("Description"))?) {
+                        // this is a problem because the Escape option currently only
+                        // escapes descriptions if the default Lang option isn't default
+                        pl::warn(it, &format!("{} description contains special characters!\n", name.to_text()))?;
+                    }
+                } else {
+                    desc = pl::call(it, "Image::ExifTool::MakeDescription", vec![name.clone()])?;
+                }
+                // check for a 1:1 correspondence between tag name and description
+                if my_scalar(it, "checkNameDesc").truthy() {
+                    if desc_lookup.get(name.to_bytes()).truthy() {
+                        if !eq(&desc_lookup.get(name.to_bytes()), &desc) {
+                            pl::warn(it, &format!("{} has inconsistent descriptions ({} vs. {})\n", name.to_text(), desc.to_text(), desc_lookup.get(name.to_bytes()).to_text()))?;
+                        }
+                    } else {
+                        desc_lookup.set(name.to_bytes(), desc.clone());
+                    }
+                    if name_lookup.get(desc.to_bytes()).truthy() {
+                        if !eq(&name_lookup.get(desc.to_bytes()), &name) {
+                            pl::warn(it, &format!("{} has inconsistent tag names ({} vs. {})\n", desc.to_text(), name.to_text(), name_lookup.get(desc.to_bytes()).to_text()))?;
+                        }
+                    } else {
+                        name_lookup.set(desc.to_bytes(), name.clone());
+                    }
                 }
                 // generate structure lookup
                 let mut struct_ = tag_info.get("Struct");
@@ -746,7 +776,9 @@ fn new_body(it: &mut Interp, a: Vec<Value>) -> ER<Vec<Value>> {
                                 continue;
                             }
                             let hx = pl::sprintf("0x%.2x", std::slice::from_ref(&k));
-                            pl::warn(it, &format!("{} {} PrintConv value {} is not in Mask!\n", short.to_text(), name.to_text(), hx.to_text()))?;
+                            if !tag_info.get("ValueConv").truthy() {
+                                pl::warn(it, &format!("{} {} PrintConv value {} is not in Mask!\n", short.to_text(), name.to_text(), hx.to_text()))?;
+                            }
                         }
                     }
                 }
@@ -1052,7 +1084,7 @@ fn new_body(it: &mut Interp, a: Vec<Value>) -> ER<Vec<Value>> {
                         if writable.truthy() && format.truthy() && !eq(&writable, &format) && !pl::str_eq(&writable, "string") && !pl::str_eq(&format, "string") && format_number.get(writable.to_bytes()).truthy() && format_number.get(format.to_bytes()).truthy() {
                             let n1 = format_number.get(format.to_bytes());
                             let n2 = format_number.get(writable.to_bytes());
-                            pl::at(1405);
+                            pl::at(1437);
                             count = pl::mul(&count, &pl::div(&format_size.at(n1.to_i64()), &format_size.at(n2.to_i64()))?);
                         }
                         if !pl::num_eq(&count, &n(1)) {
@@ -1748,7 +1780,7 @@ fn tweak_order_rs(_it: &mut Interp, sorted_tables: &Value, tweak_order: &Value) 
             continue;
         }
         let Some(c) = re(r"^Image::ExifTool::(\w+)::(\w+)", "").m(&entry.at(0)) else {
-            pl::at(1914);
+            pl::at(1946);
             return die("Internal error");
         };
         let m1 = cap(&c, 1);

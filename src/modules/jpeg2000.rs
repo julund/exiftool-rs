@@ -124,7 +124,7 @@ pub fn process_jumd(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
         m(it, &et, "Warn", vec![pl::s("Truncated JUMD directory")])?;
         return ret(n(0));
     }
-    pl::at(812);
+    pl::at(825);
     let data = pl::sderef(&data_pt)?;
     let _type = pl::substr(&data, pos.to_i64(), Some(4));
     m(it, &et, "HandleTag", vec![tag_table_ptr.clone(), pl::s("type"), pl::substr(&data, pos.to_i64(), Some(16))])?;
@@ -409,7 +409,7 @@ pub fn process_jpeg2000_box(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<
     if data_pt.truthy() {
         // save C2PA JUMBF as a block if requested
         if dir_name.eq_str("JUMBF") && et.get("REQ_TAG_LOOKUP").get("jumbf").truthy() && !dir_info.get("NoBlockSave").truthy() {
-            pl::at(1033);
+            pl::at(1046);
             if dir_start.truthy() || _dir_len.to_bytes() != pl::length(&pl::sderef(&data_pt)?).to_bytes() {
                 let dat = pl::substr(&pl::sderef(&data_pt)?, dir_start.to_i64(), Some(_dir_len.to_i64()));
                 m(it, &et, "FoundTag", vec![pl::s("JUMBF"), pl::sref(dat)])?;
@@ -484,7 +484,7 @@ pub fn process_jpeg2000_box(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<
             }
             break;
         }
-        pl::at(1083);
+        pl::at(1096);
         box_len = pl::unpack1(&format!("x{} N", pos.to_i64()), &pl::sderef(&data_pt)?)?; // (length includes header and data)
         box_id = pl::substr(&pl::sderef(&data_pt)?, pl::add(&pos, &n(4)).to_i64(), Some(4));
         // (ftbl box contains flst boxes with absolute file offsets, not currently handled)
@@ -521,7 +521,7 @@ pub fn process_jpeg2000_box(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<
                 err = pl::s("");
                 break;
             }
-            pl::at(1113);
+            pl::at(1126);
             let hl = pl::unpack(&format!("x{} N2", pos.to_i64()), &pl::sderef(&data_pt)?)?;
             let (hi, lo) = (arg(&hl, 0), arg(&hl, 1));
             if hi.truthy() {
@@ -877,7 +877,7 @@ pub fn get_bits(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     while nb != 0 {
         nb -= 1;
         let mut i = 0;
-        pl::at(1372);
+        pl::at(1385);
         pl::aderef(&arr)?; // ($i<@$a dies unless $a is an ARRAY ref)
         while i < arr.len() {
             // consume bits LSB first
@@ -913,7 +913,7 @@ pub fn process_brotli(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>
     let (et, dir_info, tag_table_ptr) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
     let data_pt = dir_info.get("DataPt");
 
-    pl::at(1397);
+    pl::at(1410);
     if !pl::gt(&pl::length(&pl::sderef(&data_pt)?), &n(4)) {
         return ret(n(0));
     }
@@ -1022,20 +1022,22 @@ pub fn process_brotli(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>
     ret(n(1))
 }
 
-/// Extract parameters from JPEG XL codestream [unverified!]
-/// Inputs: 0) ExifTool ref, 1) codestream ref
+/// Extract parameters from JPEG XL codestream
+/// Inputs: 0) ExifTool ref, 1) dirInfo ref (with DataPt), 2) optional tag table ref
 /// Returns: 1 on success
 pub fn process_jxl_codestream(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
-    let (et, data_pt) = (arg(&a, 0), arg(&a, 1));
-    pl::at(1473);
+    let (et, dir_info, mut tag_tbl) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
+    let data_pt = dir_info.get("DataPt");
+    pl::at(1487);
     let data = pl::sderef(&data_pt)?;
 
     if !re(r"^(\0\0\0\0)?\xff\x0a", "").is_match(&data) {
-        return ret(n(0)); // validate codestream
+        // validate codestream
+        return ret(n(if tag_tbl.truthy() { 1 } else { 0 })); // fail if it was a JXL codestream file
     }
     // ignore if already extracted (ie. subsequent jxlp boxes)
     if et.get("ProcessedJXLCodestream").truthy() {
-        return ret(n(0));
+        return ret(n(1));
     }
     et.set("ProcessedJXLCodestream", n(1));
     // work with first 64 bytes of codestream data
@@ -1071,8 +1073,16 @@ pub fn process_jxl_codestream(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Ve
         let r = [[1, 1], [12, 10], [4, 3], [3, 2], [16, 9], [5, 4], [2, 1]][(ratio.to_i64() - 1) as usize];
         x = pl::int(&pl::div(&pl::mul(&y, &n(r[0])), &n(r[1]))?);
     }
-    m(it, &et, "FoundTag", vec![pl::s("ImageWidth"), x])?;
-    m(it, &et, "FoundTag", vec![pl::s("ImageHeight"), y])?;
+    if !tag_tbl.truthy() {
+        tag_tbl = call(it, "GetTagTable", vec![pl::s("Image::ExifTool::Jpeg2000::JXL")])?;
+    }
+    m(it, &et, "HandleTag", vec![tag_tbl.clone(), pl::s("ImageWidth"), x])?;
+    m(it, &et, "HandleTag", vec![tag_tbl.clone(), pl::s("ImageHeight"), y])?;
+    let mut orientation = n(1);
+    if !get_bits1(it, &arr, n(1))?.truthy() && get_bits1(it, &arr, n(1))?.truthy() {
+        orientation = pl::add(&get_bits1(it, &arr, n(3))?, &n(1));
+    }
+    m(it, &et, "HandleTag", vec![tag_tbl, pl::s("Orientation"), orientation])?;
     ret(n(1))
 }
 
@@ -1085,7 +1095,7 @@ pub fn process_jumbf(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>>
     let mut hdr = Value::Undef;
 
     // check to be sure this is a valid JPG2000 file
-    pl::at(1523);
+    pl::at(1543);
     if !(read_eq(it, &raf, &mut hdr, &n(20))? && seek(it, &raf, n(0), 0)?) {
         return ret(n(0));
     }
@@ -1111,7 +1121,7 @@ pub fn process_jp2(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
         let mut hdr = Value::Undef;
 
         // check to be sure this is a valid JPG2000 file
-        pl::at(1547);
+        pl::at(1567);
         if !read_eq(it, &raf, &mut hdr, &n(12))? {
             return ret(n(0));
         }
@@ -1203,7 +1213,7 @@ pub fn process_jxl(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let outfile = dir_info.get("OutFile");
     let (mut hdr, mut buff) = (Value::Undef, Value::Undef);
 
-    pl::at(1610);
+    pl::at(1630);
     if !read_eq(it, &raf, &mut hdr, &n(12))? {
         return ret(n(0));
     }
@@ -1229,7 +1239,9 @@ pub fn process_jxl(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
             if et.get("ImageDataHash").truthy() && seek(it, &raf, n(0), 0)? {
                 m(it, &et, "ImageDataHash", vec![raf.clone(), Value::Undef, pl::s("JXL")])?;
             }
-            return process_jxl_codestream(it, vec![et.clone(), pl::sref(hdr.clone())], Want::Scalar);
+            let di = Value::new_hash();
+            di.set("DataPt", pl::sref(hdr.clone()));
+            return process_jxl_codestream(it, vec![et.clone(), di], Want::Scalar);
         }
     } else {
         return ret(n(0));

@@ -2,6 +2,16 @@
 
 All notable changes to `exiftool-rs` are documented here.
 
+## [13.66.0] - 2026-12-12
+
+### Changed
+
+- Merged upstream exiftool-rs 1.1.0 and updated the complete port from
+  ExifTool 13.61 to 13.66, including regenerated tables, native subs, CLI
+  behavior, parity oracles, and new Mini/MISB/Vivo support.
+- Preserved this fork's CLI-only packaging, ExifTool-aligned versioning,
+  release workflow, and parity reporting.
+
 ## [13.61.2] - 2026-11-24
 
 ### Changed

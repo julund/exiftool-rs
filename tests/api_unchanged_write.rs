@@ -1,3 +1,5 @@
+#![cfg(unix)]
+
 //! A write that changes nothing counts nothing, and in place leaves the
 //! file as it was: same bytes, same inode, same modification time. That is
 //! Perl ExifTool's "1 image files unchanged" (`WriteInfo` returns 2, for a

@@ -65,7 +65,7 @@ pub fn get_var_int(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (raf, add) = (arg(&a, 0), arg(&a, 1));
     let mut buff = Value::Undef;
     let mut val = n(0);
-    let mut count = 0;
+    let mut nn = 0;
     loop {
         pl::at(120);
         if !read(it, &raf, &mut buff, n(1))?.truthy() {
@@ -76,8 +76,10 @@ pub fn get_var_int(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
         if !ops::bit_and(&byte, &n(0x80)).truthy() {
             break;
         }
-        count += 1;
-        if count > 9 { return pl::ret_undef(); }
+        nn += 1;
+        if nn > 9 {
+            return pl::ret_undef();
+        }
         val = ops::shift_left(&val, &n(7));
     }
     pl::ret(pl::add(&val, &if add.truthy() { add } else { n(0) }))

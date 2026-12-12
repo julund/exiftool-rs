@@ -3,6 +3,7 @@
 # fail the comparison for a purely cosmetic reason.
 tests/expected_write/*.snap text eol=lf
 tests/*baseline*.txt text eol=lf
+tests/data/code_strings.txt text eol=lf
 tests/expected/** text eol=lf
 tests/expected_values/** text eol=lf
 tests/expected_groups/** text eol=lf

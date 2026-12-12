@@ -123,7 +123,7 @@ pub fn process_gif(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (mut frame_count, mut delay_time) = (n(0), n(0));
 
     // verify this is a valid GIF file
-    pl::at(192);
+    pl::at(193);
     if !read_eq(it, &raf, &mut buff, &n(6))? {
         return ret(n(0));
     }
@@ -168,7 +168,7 @@ pub fn process_gif(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
             set_comment = n(1);
         }
         // change to GIF 89a if adding comment, XMP or ICC_Profile
-        pl::at(219);
+        pl::at(220);
         if !pl::hderef(&add_dirs)?.is_empty() || !new_comment.is_undef() {
 
             buff = pl::s("GIF89a");
@@ -473,8 +473,12 @@ pub fn process_gif(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
                 incl_len = ext_info.get("IncludeLengthBytes");
                 name = ext_info.get("Name");
                 // rewrite as-is unless this is a writable
-                if outfile.truthy() && !ext_info.get("Writable").truthy() {
-                    just_copy = n(1);
+                if outfile.truthy() {
+                    if ext_info.get("Deletable").truthy() && et.path(&["DEL_GROUP"]).get(ext_info.get("Name").to_bytes()).truthy() {
+                        just_copy = n(0); // delete this
+                    } else if !ext_info.get("Writable").truthy() {
+                        just_copy = n(1);
+                    }
                 }
             } else if outfile.truthy() {
                 just_copy = n(1);
@@ -506,6 +510,10 @@ pub fn process_gif(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
                     err = n(1);
                 }
                 continue;
+            } else if !just_copy.is_undef() {
+                pl::method(it, &et, "VPrint", vec![n(0), pl::concat(&pl::concat(&pl::s("  Deleting "), &ext_info.get("Name")), &pl::s("\n"))])?;
+                et.set("CHANGED", pl::add(&et.get("CHANGED"), &n(1)));
+                continue; // we're deleting this extension
             } else if incl_len.truthy() {
                 // remove landing zone or padding
                 let term = ext_info.get("Terminator");

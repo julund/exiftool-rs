@@ -40,9 +40,8 @@ pub fn get_file_type<P: AsRef<std::path::Path>>(path: P) -> Result<FileType> {
     exiftool::get_file_type(path)
 }
 
-/// Library version. Its major and minor components mirror
-/// [`EXIFTOOL_VERSION`]; its patch component is the port release revision.
+/// Library version.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// The Perl ExifTool release this crate is a port of.
-pub const EXIFTOOL_VERSION: &str = "13.61";
+pub const EXIFTOOL_VERSION: &str = "13.66";

@@ -409,7 +409,7 @@ fn tag_table_keys_list(it: &mut Interp, tag_table_ptr: &Value) -> Vec<Value> {
 /// Return: Metadata path string
 pub fn metadata_path(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let self_ = arg(&a, 0);
-    pl::at(9152);
+    pl::at(9155);
     let parts: Vec<Vec<u8>> = pl::aderef(&self_.get("PATH"))?.iter().map(|v| v.to_bytes().to_vec()).collect();
     ret(Value::bytes(parts.join(&b'-')))
 }
@@ -521,7 +521,7 @@ pub fn do_escape(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
 /// the caller writes back where `$_[0]` aliases).
 fn do_escape_value(it: &mut Interp, v: &Value, proc_: &Value) -> ER<Option<Value>> {
     if !v.is_ref() {
-        pl::at(9721);
+        pl::at(9728);
         return Ok(Some(scalar_of(call_code_strict(it, proc_, vec![v.clone()], Want::Scalar)?)));
     } else if ref_of(v) == "ARRAY" {
         let len = v.len();
@@ -894,7 +894,7 @@ pub fn process_directory(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Val
     self_.get_or_new_hash("FOUND_DIR").set(dir_name.to_bytes(), n(1));
 
     // process the directory
-    pl::at(9136);
+    pl::at(9139);
     let rtn_val = scalar_of(call_code(it, &proc_, vec![self_.clone(), dir_info.clone(), tag_table_ptr.clone()], Want::Scalar)?);
 
     if let Value::ArrayRef(p) = self_.get_or_new_array("PATH") {
@@ -1006,7 +1006,7 @@ pub fn get_tag_table(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>>
         // use strict 'refs';
         let init = table.get("INIT_TABLE");
         if init.truthy() {
-            pl::at(9028);
+            pl::at(9031);
             call_code_strict(it, &init, vec![table.clone()], Want::Void)?;
         }
         table.set("TABLE_NAME", table_name.clone()); // set table name
@@ -1248,7 +1248,7 @@ fn add_tag_to_table_impl(it: &mut Interp, tag_table_ptr: &Value, tag_id: &Value,
             tag_info.get_or_new_hash("Groups").set(&k, table_groups.get(&k));
         }
     } else {
-        pl::at(9295);
+        pl::at(9298);
         tag_info.set("Groups", pl::hderef(&tag_table_ptr.get("GROUPS"))?.hash_copy());
     }
     if tag_info.get("Flags").truthy() {
@@ -1306,7 +1306,8 @@ fn add_tag_to_table_impl(it: &mut Interp, tag_table_ptr: &Value, tag_id: &Value,
 /// Returns: tag key or undef if tag not found
 /// Notes: if value is not defined, it is extracted from DataPt using TagInfo
 ///        Format and Count if provided
-/// - set MakeTagInfo to add tag info for unknown tags with name made from tag ID
+/// - set MakeTagInfo to 1 to add tag info for new tags with name made from tag ID,
+///   or 2 to add only if Unknown option is set
 pub fn handle_tag(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let args_all = a.clone();
     let (self_, tag_table_ptr, tag) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
@@ -1345,20 +1346,24 @@ pub fn handle_tag(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     }
     if tag_info.truthy() {
         subdir = tag_info.get("SubDirectory");
-    } else if pget("MakeTagInfo").truthy() {
-        if verbose.truthy() {
+    } else if pget("MakeTagInfo").truthy() && (pl::str_eq(&pget("MakeTagInfo"), "1") || verbose.truthy() || self_.path(&["OPTIONS", "Unknown"]).truthy()) {
+        if verbose.truthy() && pl::str_eq(&pget("MakeTagInfo"), "1") {
             let indent = self_.get("INDENT");
             vprint(it, &self_, &n(0), vec![indent, cat(&[&pl::s("[adding "), &tag, &pl::s("]\n")])])?;
         }
         let mut name = tag.clone();
         re("([A-Z]) ([A-Z][ A-Z])", "").subst(&mut name, true, |c| [&cap(c, 1).to_bytes()[..], b"_", &cap(c, 2).to_bytes()[..]].concat()); // underline between acronyms
         re("([^A-Za-z])([a-z])", "").subst(&mut name, true, |c| [&cap(c, 1).to_bytes()[..], &ucfirst(&cap(c, 2)).to_bytes()[..]].concat()); // capitalize words
+        re("([a-z])_([A-Z])", "").subst(&mut name, true, |c| [&cap(c, 1).to_bytes()[..], &cap(c, 2).to_bytes()[..]].concat()); // remove unnecessary underlines
         name = clean_name(&name); // remove illegal characters
         if name.to_bytes().len() < 2 || re("^[-0-9]", "").is_match(&name) {
             name = cat(&[&pl::s("Tag"), &name]);
         }
         tag_info = Value::new_hash();
         tag_info.set("Name", ucfirst(&name));
+        if !pl::str_eq(&pget("MakeTagInfo"), "1") {
+            tag_info.set("Unknown", n(1));
+        }
         add_tag_to_table_impl(it, &tag_table_ptr, &tag, tag_info.clone(), &Value::Undef)?;
     } else {
         if !verbose.truthy() {
@@ -1388,8 +1393,7 @@ pub fn handle_tag(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
             } else if !tag_info.get("ByteOrder").truthy() {
                 pl::call(it, "Image::ExifTool::ReadValue", vec![data_pt.clone(), start.clone(), format.clone(), tag_info.get("Count"), size.clone(), rat_ref])?
             } else {
-                let old_order = pl::call(it, "Image::ExifTool::GetByteOrder", vec![])?;
-                pl::call(it, "Image::ExifTool::SetByteOrder", vec![tag_info.get("ByteOrder")])?;
+                let old_order = pl::call(it, "Image::ExifTool::SetByteOrder", vec![tag_info.get("ByteOrder")])?;
                 let v = pl::call(it, "Image::ExifTool::ReadValue", vec![data_pt.clone(), start.clone(), format.clone(), tag_info.get("Count"), size.clone(), rat_ref])?;
                 pl::call(it, "Image::ExifTool::SetByteOrder", vec![old_order])?;
                 v
@@ -1930,7 +1934,7 @@ pub fn process_binary_data(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<V
     let ttp = g(&tag_table_ptr);
     let data_pt = cell(di.get("DataPt"));
     let dp = g(&data_pt);
-    pl::at(9933);
+    pl::at(9940);
     let data_len = cell(len_of(&pl::sderef(&dp)?));
     let dir_start = cell(or(di.get("DirStart"), n(0)));
     let max_len = cell(pl::sub(&g(&data_len), &g(&dir_start)));
@@ -3107,7 +3111,7 @@ fn process_jpeg_impl(it: &mut Interp, a: Vec<Value>) -> ER<Value> {
         if start.truthy() {
             pl::method(it, &raf, "Seek", vec![start.clone(), n(0)])?;
         }
-        pl::at(7294);
+        pl::at(7297);
         let d = pl::sderef(&dir_info.get("DataPt"))?;
         verbose_dir(it, vec![self_.clone(), pl::s("JPEG"), Value::Undef, pl::sub(&len_of(&d), &start)], Want::Void)?;
     }
@@ -3222,7 +3226,7 @@ fn process_jpeg_impl(it: &mut Interp, a: Vec<Value>) -> ER<Value> {
             let (r, b) = raf_readline(it, &raf, g(&buff))?;
             s_(&buff, b);
             if !r.truthy() {
-                if !(optional_tag_table.truthy() || xiaomi_mess) {
+                if !(!marker.is_undef() && (optional_tag_table.truthy() || xiaomi_mess)) {
                     break 'marker;
                 }
                 next_marker = n(-1);
@@ -3251,7 +3255,7 @@ fn process_jpeg_impl(it: &mut Interp, a: Vec<Value>) -> ER<Value> {
             }
             // ignore any extra junk between segments in the Xiaomi mess
             if skipped.truthy() && xiaomi_mess && (mk(&next_marker, 0) || mk(&next_marker, -1) || {
-                pl::at(7385);
+                pl::at(7388);
                 pl::warn_uninit(it, &marker, "$marker", "numeric eq (==)")?;
                 mk(&marker, 0)
             }) {
@@ -4510,7 +4514,7 @@ fn process_jpeg_impl(it: &mut Interp, a: Vec<Value>) -> ER<Value> {
                     method(it, "Warn", vec![pl::s("Invalid JUMBF segment")])?;
                 } else if !chunks.at(seq_.to_i64()).is_undef() && pl::length(&chunks.at(seq_.to_i64())).truthy() {
                     method(it, "Warn", vec![pl::s("Duplicate JUMBF sequence number")])?;
-                } else if pl::gt(&seq_, &n(10_000)) {
+                } else if pl::gt(&seq_, &n(10000)) {
                     method(it, "Warn", vec![pl::s("Invalid JUMBF sequence number")])?;
                 } else {
                     if !seq_.truthy() {

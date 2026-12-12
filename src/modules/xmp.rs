@@ -520,7 +520,7 @@ pub(crate) fn unescape_char_v(it: &mut Interp, ch: &Value, conv: &Value, enc: &V
 pub fn fix_utf8(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (str_pt, mut bad) = (arg(&a, 0), arg(&a, 1));
     let mut fixed = Value::Undef;
-    let mut out = Vec::new();
+    let mut out: Vec<u8> = Vec::new();
     let mut last = 0usize;
     // (pos($$strPt) = 0 autovivifies an undefined $strPt, but dies on
     // anything else that is not a SCALAR reference)
@@ -562,6 +562,7 @@ pub fn fix_utf8(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
         out.extend_from_slice(&s[last..pos - 1]);
         out.extend_from_slice(&bad.to_bytes());
         last = pos;
+        p = pos;
         fixed = n(1);
     }
     if fixed.truthy() {
@@ -815,7 +816,7 @@ pub fn convert_rational(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Valu
 /// ConvertRational on a variable (`$_[0]` is the caller's).
 pub(crate) fn convert_rational_v(v: &mut Value) -> ER<bool> {
     let val = v.clone();
-    let Some(c) = m(&rx(r"^(-?\d+)/(-?\d+)$", ""), &val) else { return Ok(false) };
+    let Some(c) = m(&rx(r"^\+?(-?\d+)/(-?\d+)$", ""), &val) else { return Ok(false) };
     let (c1, c2) = (cap(&c, 1), cap(&c, 2));
     if !pl::num_eq(&c2, &n(0)) {
         *v = pl::div(&c1, &c2)?; // calculate quotient

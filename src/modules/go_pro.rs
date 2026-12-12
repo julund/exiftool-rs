@@ -304,7 +304,7 @@ pub fn process_go_pro(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>
         check_sref(&data_pt)?;
         let u = pl::unpack(&format!("x{}a4CCn", pos.to_i64()), &data)?;
         let (tag, fmt, len, count) = (arg(&u, 0), arg(&u, 1), arg(&u, 2), arg(&u, 3));
-        if pl::gt(&count, &n(100_000_000)) {
+        if pl::gt(&count, &n(100000000)) {
             m(it, &et, "Warn", vec![s("Invalid GoPro record count")])?;
             break;
         }

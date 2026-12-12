@@ -8,6 +8,7 @@ CheckedBy	Checked by
 Client	Client
 Company	Company - ExifTool
 CreateDate	2009:10:24 01:41:00Z
+CreatedType	dcterms:W3CDTF
 Creator	Author: Jeff
 DateCompleted	2009:10:23 07:00:00Z
 Department	Department
@@ -35,6 +36,7 @@ Mailstop	Mailstop
 Manager	Manager: Self
 Matter	Matter
 ModifyDate	2009:10:24 01:48:00Z
+ModifiedType	dcterms:W3CDTF
 Office	Office
 Owner	Owner
 Pages	1

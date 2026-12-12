@@ -1,0 +1,83 @@
+# Release workflow
+
+This document describes the maintainer workflow for versions, branches, tags,
+and releases. For upgrading the embedded Perl ExifTool baseline itself, also
+follow `port/UPGRADING.md`.
+
+## Version numbers
+
+Starting with 13.61.0, versions use:
+
+```text
+EXIFTOOL_MAJOR.EXIFTOOL_MINOR.PORT_REVISION
+```
+
+The first exiftool-rs release for an ExifTool baseline has port revision `0`.
+Later Rust-port, dependency, or packaging releases on the same
+baseline increment that revision. Moving to a new ExifTool baseline resets it
+to `0`.
+
+Examples:
+
+- `13.68.0`: first release based on ExifTool 13.68
+- `13.68.1`: follow-up port release, still based on ExifTool 13.68
+- `13.69.0`: first release after upgrading to ExifTool 13.69
+
+Keep the version synchronized in every place checked by the build and CI,
+including `Cargo.toml`, `Cargo.lock`, `src/api/mod.rs`, CLI version metadata,
+and the CI `EXIFTOOL_VERSION`. The crate version includes the port revision;
+the ExifTool baseline does not.
+
+## Branches
+
+`dev` is the permanent integration branch. Normal development, fixes, and
+ExifTool upgrades are committed there.
+
+`main` is release-ready. Do not use it as the day-to-day development branch.
+When `dev` has passed the required checks and is ready to release, merge `dev`
+into `main`. The release commit must be contained in `main` before it is tagged.
+
+After release-only corrections, bring any resulting `main` changes back into
+`dev` so the branches do not diverge.
+
+## Preparing a release
+
+1. Decide the version using the scheme above.
+2. Update all version references and release notes on `dev`.
+3. Run the tests and parity checks appropriate to the change. ExifTool baseline
+   upgrades must satisfy the checks in `port/UPGRADING.md` and
+   `port/CLI.md`.
+4. Commit the release preparation on `dev` and let CI pass.
+5. Merge `dev` into `main` without rewriting the tested history.
+6. Confirm that `Cargo.toml` contains the exact version being released.
+7. Create an annotated tag named `v<VERSION>` on the release commit, for
+   example `v13.68.0`.
+8. Push `main` and the tag. The tag workflow builds, verifies, and publishes
+   the release artifacts.
+
+Useful checks before tagging:
+
+```bash
+cargo pkgid -p exiftool-rs
+git merge-base --is-ancestor HEAD main
+git status --short
+```
+
+The worktree should be clean, and `HEAD` should be the intended release commit
+on `main`.
+
+## CI release rules
+
+CI rejects a release tag when:
+
+- the tag does not point to a commit contained in `main`;
+- the tag name without its leading `v` differs from the crate version; or
+- the crate's ExifTool version prefix differs from the configured
+  `EXIFTOOL_VERSION` baseline.
+
+Tags containing a suffix such as `-rc.1` or `-beta.1` are published as
+pre-releases. A normal version tag publishes a regular release only after the
+build and parity jobs pass.
+
+Do not move or reuse a published version tag. Fix the problem on `dev`, choose
+the next appropriate port revision, and run the release workflow again.

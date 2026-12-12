@@ -8,6 +8,9 @@ ExifTool baseline has revision 0; later Rust-port, dependency or packaging
 releases on the same baseline increment it. A new ExifTool baseline resets the
 revision to 0.
 
+Maintainers should follow [the release workflow](docs/RELEASING.md) for branch
+promotion, version updates, tagging, and CI release requirements.
+
 The earlier exiftool-rs 1.0.0 release remains available and mirrors ExifTool
 13.60. Cargo requirements on the old `1` series do not select 13.x releases;
 update them to `13.61` (compatible updates) or `=13.61.0` (exact behaviour).

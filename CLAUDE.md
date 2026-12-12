@@ -11,7 +11,7 @@ Read only the documentation relevant to the task:
 - Public Rust API changes: `docs/port/API.md`
 - Updating the ExifTool baseline: `docs/port/UPGRADING.md`
 - Branches, versions, tags, and releases: `docs/RELEASING.md`
-- User migration between release families: `MIGRATION.md`
+- Compatibility and migration constraints: `docs/MIGRATION.md`
 
 Repository rules:
 

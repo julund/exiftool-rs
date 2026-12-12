@@ -3,323 +3,81 @@
 [![Parity report](https://github.com/julund/exiftool-rs/actions/workflows/parity-report.yml/badge.svg)](https://julund.github.io/exiftool-rs/)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 
-A CLI-focused fork of
-[Le-Syl21/exiftool-rs](https://github.com/Le-Syl21/exiftool-rs), a faithful
-Rust port of [ExifTool](https://exiftool.org/) 13.68. It reads, writes and
-edits metadata in image, audio, video and document files without requiring a
-Perl installation.
+`exiftool-rs` is a compiled Rust port of
+[ExifTool](https://exiftool.org/) for reading and writing metadata in images,
+audio, video, and documents. It runs ExifTool's own modules through a Perl
+interpreter implemented in Rust, so it provides ExifTool-compatible behaviour
+without requiring a Perl installation.
 
-The fork intentionally differs from upstream: it ships only the CLI, removes
-the egui/accessibility stack, optimizes release builds for executable size,
-and publishes binaries through this repository's GitHub Releases. ExifTool's
-embedded modules, Rust interpreter and original port remain upstream's work;
-see [Attribution](#attribution).
+This repository is a CLI-focused fork of
+[Le-Syl21/exiftool-rs](https://github.com/Le-Syl21/exiftool-rs). It provides:
 
-## Versioning
+- the `exiftool-rs` command-line application;
+- a Rust API through `exiftool_rs::ExifTool`;
+- a single compiled executable with ExifTool's modules embedded; and
+- prebuilt binaries from [GitHub Releases](https://github.com/julund/exiftool-rs/releases).
 
-The crate version mirrors ExifTool as `EXIFTOOL_MAJOR.EXIFTOOL_MINOR.PORT_REVISION`:
-`13.68.0` is the first exiftool-rs release for ExifTool 13.68, and a later
-Rust-port or packaging fix on that baseline is `13.68.1`. Moving to ExifTool
-13.69 resets the revision, producing `13.69.0`. The public Rust API remains
-compatible throughout an ExifTool major series.
-
-This fork is distributed from GitHub rather than a package registry. Rust
-consumers can pin this repository directly:
-
-```toml
-exiftool-rs = { git = "https://github.com/julund/exiftool-rs", tag = "v13.68.0" }
-```
-
-## Development flow
-
-`dev` is the permanent working branch. All regular changes and dependency
-updates land there; CI runs on every push to `dev`. `main` is kept in a
-release-ready state and receives code only when the current `dev` revision is
-ready to ship.
+## Command-line use
 
 ```bash
-git switch dev
-# work, test and commit
-git push -u origin dev
+# Read metadata
+exiftool-rs photo.jpg
+
+# Print JSON
+exiftool-rs -j photo.jpg
+
+# Write metadata
+exiftool-rs -Artist="Jane Doe" -overwrite_original photo.jpg
+
+# Extract embedded metadata from a video
+exiftool-rs -ee video.mp4
 ```
 
-## Releasing
+The executable follows ExifTool's command-line interface. Run
+`exiftool-rs -h` for its options and `exiftool-rs -listf` for readable file
+types.
 
-Merge the ready `dev` revision into `main`, push `main`, then tag that exact
-release commit with the crate version:
-
-```bash
-git switch main
-git pull --ff-only origin main
-git merge --ff-only dev
-git push origin main
-
-version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-git tag -a "v$version" -m "exiftool-rs $version"
-git push origin "v$version"
-
-git switch dev
-git merge --ff-only main
-```
-
-CI rejects a `v*` tag unless its version matches `Cargo.toml` and its commit is
-already on `main`. A valid tag builds the CLI, creates the GitHub Release and
-publishes the parity report. A release has bare files, so a program that runs
-exiftool-rs can download and check them as they are: one per platform,
-`exiftool-rs-<version>-<target>` (`.exe` on Windows), the licences of what's
-built into them, `exiftool-rs-<version>-NOTICES.txt` (`scripts/notices.sh`),
-and their sha256 sums, `exiftool-rs-<version>-SHA256SUMS.txt`. Releases are
-immutable: a published tag and its files never change. Release binaries are
-currently unsigned.
-
-## Features
-
-- **ExifTool 13.68 itself**: every format, tag table, conversion, option and
-  message is ExifTool's, run from its own code. ExifTool's test suite
-  (`t/*.t`: 114 scripts, 604 tests) passes unchanged, every test image
-  extracts identically, and the CLI is compared with Perl's `exiftool` case
-  by case (see [Testing](#testing))
-- **A CLI**, `exiftool-rs`, with every option of the `exiftool` application
-- **A Rust API** (`exiftool_rs::ExifTool`) over Image::ExifTool, the same as
-  the 0.x releases' (see [MIGRATION.md](MIGRATION.md) and
-  [docs/port/API.md](docs/port/API.md))
-- **Writers for what ExifTool only reads**: MP3/AIFF ID3, FLAC, Ogg, Opus
-  and Matroska (`extra-writers` feature, on by default, API only)
-
-## How it compares to ExifTool
-
-exiftool-rs runs ExifTool's own code, so what it reads, prints and writes is ExifTool's; the program is one compiled binary with no Perl installation behind it. How it is built: [docs/port/ARCHITECTURE.md](docs/port/ARCHITECTURE.md).
-
-### Analysis engine
-
-| | ExifTool (Perl) | exiftool-rs |
-|---|---|---|
-| Language | Perl 5, interpreted | ExifTool's Perl code, run by an interpreter in Rust; subs ported to Rust as natives |
-| Tag tables | Perl hashes, loaded at runtime | The same, dumped from ExifTool's modules and embedded (`data/`) |
-| `PrintConv` / `ValueConv` | Perl code, `eval`-uated at runtime | The same code, `eval`-uated by the interpreter |
-| Runtime dependencies | Perl + CPAN modules | None: the optional Perl modules ExifTool uses are provided by the program |
-
-### Languages
-
-| | ExifTool (Perl) | exiftool-rs |
-|---|---|---|
-| Languages | 18 | 23 (adds Arabic, Bengali, Hindi, Portuguese) |
-| Tag descriptions | ✅ | ✅ |
-| PrintConv values (`Off` → `Arrêt`) | ✅ | ✅ — ExifTool's own `-lang` |
-| Source | `Lang/*.pm` | `Lang/*.pm`, embedded; the four added languages from `locales/` |
-
-## Supported Formats
-
-Every format ExifTool 13.68 reads and writes, with ExifTool's maker notes and
-timed metadata (`-ee`): `exiftool-rs -listf` lists the readable types,
-`exiftool-rs -listwf` the writable ones, as `exiftool` does. Through the Rust
-API, the `extra-writers` feature also writes MP3/AIFF (ID3), FLAC, Ogg, Opus
-and Matroska, which ExifTool reads only.
-
-## Library Usage
+## Rust API
 
 ```rust
 use exiftool_rs::ExifTool;
 
-let et = ExifTool::new();
-let tags = et.extract_info("photo.jpg").unwrap();
-for tag in &tags {
+let exiftool = ExifTool::new();
+let tags = exiftool.extract_info("photo.jpg").expect("metadata extraction failed");
+
+for tag in tags {
     println!("{}: {}", tag.name, tag.print_value);
 }
 ```
 
-### Features
-
-| Feature | Description |
-|---------|-------------|
-| `extra-writers` | Writers for the types ExifTool reads and does not write (default) |
-| `rusty-alloc` | rusty_alloc as the binaries' allocator (default; a library user can leave it out) |
-| `win-icon` | Embed Windows application icon in the binary (CLI builds only) |
-
-> **Note for library consumers:** The `win-icon` feature should only be enabled when building standalone binaries. If you use `exiftool-rs` as a library dependency, do **not** enable `win-icon` — it would inject a Windows VERSION resource into your own binary and cause linker conflicts.
-
-## CLI Usage
-
-```bash
-# Install this fork's CLI from a version tag
-cargo install --git https://github.com/julund/exiftool-rs \
-  --tag v13.68.0 --locked --bin exiftool-rs
-
-# Read metadata
-exiftool-rs photo.jpg
-
-# Short tag names
-exiftool-rs -s photo.jpg
-
-# JSON output
-exiftool-rs -j photo.jpg
-
-# Write tags
-exiftool-rs -Artist="John Doe" -Copyright="2024" photo.jpg
-
-# Show groups
-exiftool-rs -G photo.jpg
-
-# Numeric values
-exiftool-rs -n photo.jpg
-
-# Extract embedded GPS from dashcam video
-exiftool-rs -ee video.mp4
-```
-
-### Supported languages (23)
-
-| Code | Language | Code | Language | Code | Language |
-|------|----------|------|----------|------|----------|
-| `en` | English | `fr` | French | `pl` | Polish |
-| `ar` | Arabic | `hi` | Hindi | `pt` | Portuguese |
-| `bn` | Bengali | `it` | Italian | `ru` | Russian |
-| `cs` | Czech | `ja` | Japanese | `sk` | Slovak |
-| `de` | German | `ko` | Korean | `sv` | Swedish |
-| `en_ca` | English (CA) | `nl` | Dutch | `tr` | Turkish |
-| `en_gb` | English (UK) | `fi` | Finnish | `zh` | Chinese (Simplified) |
-| `es` | Spanish | | | `zh_tw` | Chinese (Traditional) |
-
-Tag descriptions and PrintConv values are ExifTool's own translations (e.g. `Orientation` reads `Horizontale (normale)` under `-lang fr`), English where ExifTool has none; the four languages ExifTool does not have come from `locales/`.
-
-### Platform notes
-
-| OS | Icon in binary | Notes |
-|----|---------------|-------|
-| **Windows** | Opt-in | Icon embedded in `.exe` via `winres` when `win-icon` feature is enabled |
-| **macOS** | No | Requires a `.app` bundle with `.icns` |
-| **Linux** | No | ELF binaries don't support embedded icons |
-
-## CLI Options
-
-Every option of ExifTool 13.68's `exiftool` application (`exiftool-rs -h`; [docs/port/CLI.md](docs/port/CLI.md)). The most used:
-
-| Option | Description |
-|--------|-------------|
-| `-s` | Short tag names |
-| `-s2` | Very short (tag names only) |
-| `-G` | Show group names |
-| `-n` | Numeric output (no print conversion) |
-| `-j` | JSON output |
-| `-csv` | CSV output |
-| `-X` | XML/RDF output |
-| `-b` | Binary output (thumbnails, etc.) |
-| `-ee` | Extract embedded data (GPS from dashcams, etc.) |
-| `-r` | Recursively scan directories |
-| `-ext EXT` | Process only files with extension EXT |
-| `-TAG` | Extract specific tag(s) |
-| `-ver` | Show version |
-| `-TAG=VALUE` | Write tag |
-| `-TAG=` | Delete tag |
-| `-overwrite_original` | Overwrite without backup |
-| `-stay_open True` | Keep running, read commands from stdin |
-| `-lang LANG` | Set language for tag descriptions and values |
-| `-v` | Verbose output |
-| `-htmlDump` | HTML hex dump of file structure |
-| `-validate` | Validate metadata |
-| `-diff` | Show differences between files |
-| `-args` | Print in ExifTool arg format |
-| `-php` | PHP array output |
-| `-progress` | Show progress during processing |
-| `-scanForXMP` | Scan file for XMP data |
-
-## Testing
-
-```bash
-# The crate's tests. Those that need Perl ExifTool's source tree (13.68) read
-# it from $EXIFTOOL_DIR, or ../exiftool next to this repository, and are
-# skipped without it.
-EXIFTOOL_DIR=/path/to/exiftool cargo test --release
-
-# The judges, against Perl ExifTool (docs/port/CLI.md)
-bash scripts/run_suite.sh /path/to/exiftool       # ExifTool's t/*.t: 114 scripts, 604/604
-bash scripts/compare_images.sh /path/to/exiftool  # every t/images file, extracted identically
-cargo build --release --bin exiftool-rs
-PORT_BIN=$PWD/target/release/exiftool-rs python3 -I scripts/compare_cli.py /path/to/exiftool
-```
-
-## Parity report
-
-`src/bin/parity` (feature `parity`, needs `perl`, plus `curl` and `tar` to
-fetch the pinned ExifTool release into `target/parity/`) runs exiftool-rs and
-Perl ExifTool 13.68 over the corpus in `tests/images/` and compares them. The
-report is generated locally at `reports/parity/index.html`; CI runs the same
-command, uploads the directory as a downloadable workflow artifact, and
-publishes it at the [browser-readable parity report](https://julund.github.io/exiftool-rs/).
-Build history remains available in the
-[Parity report workflow runs](https://github.com/julund/exiftool-rs/actions/workflows/parity-report.yml).
-
-```bash
-cargo run --release --features parity --bin parity              # gate: fail on a new read delta or write failure
-cargo run --release --features parity --bin parity -- --update  # refresh both baselines
-bash scripts/generate_parity_report.sh                           # reports/parity/index.html
-```
-
-The report has two parts.
-
-- **Read**: every tag of every corpus file, as printed by `exiftool -s -G1`
-  and by exiftool-rs (`Group1:Tag` and value), with an ISO column. Known
-  deltas are listed in `tests/parity_live_baseline.txt`.
-- **Write**: every corpus file whose type exiftool-rs writes (any file for
-  which `write_info` does not answer "writing not yet supported") gets a few
-  edits, chosen from what the file contains and the metadata families its
-  writer handles: set an existing tag, add a tag, delete a tag, delete a whole
-  group (`EXIF:all`, `GPS:all`, `XMP:all`, `IPTC:all`), and a mixed edit. The
-  same edits are applied with `set_new_value` + `write_info` and with the
-  ExifTool CLI. Both outputs are then re-read by Perl ExifTool
-  (`-a -s -G0:1`, the independent referee), and ours also by exiftool-rs.
-  Each case checks that the requested state is there, that the tags equal
-  those of Perl's output, that our reader reads our file the way Perl does,
-  and that Perl reports no new error or warning. A case where `write_info`
-  returned `Ok` but the output is byte-identical, or a requested change is
-  missing while Perl made it, is reported as a **silent no-op**, the most
-  severe result. Known failing cases are listed in
-  `tests/parity_write_baseline.txt`. The page lists the tags left out of the
-  comparison: file-system and tool state (`FileModifyDate`, `FileSize`,
-  `ExifToolVersion`, and so on), `XMPToolkit`, and the offsets of embedded
-  images, which depend on the block layout.
-
-The optional Perl modules ExifTool needs to decode the whole corpus are
-checked at start (`Archive::Zip`, `IO::Compress::Brotli`,
-`Compress::Raw::Lzma`, `POSIX::strptime`, `Unicode::LineBreak`).
+See [the API documentation](docs/port/API.md) and
+[migration notes](docs/MIGRATION.md) for compatibility details.
 
 ## Building
 
 ```bash
 git clone https://github.com/julund/exiftool-rs
 cd exiftool-rs
-
-# CLI only
 cargo build --release
-
-# With Windows icon embedded in the .exe
-cargo build --release --features win-icon
 ```
 
-A C compiler is needed: PCRE2 (Perl's regular expressions) and zlib (so that
-compressed output is byte for byte Perl's) are built into the program.
+A C compiler is required to build the bundled native dependencies. The binary
+is written to `target/release/exiftool-rs` (`.exe` on Windows).
 
-The `win-icon` feature embeds an icon into the Windows `.exe` via `winres`. It is disabled by default to avoid conflicts with frameworks like Tauri that manage their own Windows resources.
+## Documentation
 
-## License
+- [Architecture](docs/port/ARCHITECTURE.md)
+- [CLI implementation and parity testing](docs/port/CLI.md)
+- [Rust API](docs/port/API.md)
+- [Migration notes](docs/MIGRATION.md)
+- [Release workflow](docs/RELEASING.md)
 
-GPL-3.0-or-later. Perl ExifTool, whose modules are embedded (`data/`), is free software under the same terms as Perl itself (GPL or Artistic License).
+## License and attribution
 
-## Maintainer
+This project is licensed under GPL-3.0-or-later. ExifTool is created by
+[Phil Harvey](https://exiftool.org/), and its embedded modules retain their
+original licensing terms.
 
-- **Julian** ([@julund](https://github.com/julund)) — fork maintainer
-
-## Attribution
-
-- [Sylvain Gargasson](https://github.com/Le-Syl21) created
-  [Le-Syl21/exiftool-rs](https://github.com/Le-Syl21/exiftool-rs) and led the
-  original Rust implementation, with implementation work by Claude
-  (Anthropic). This fork preserves that authorship and license.
-- [ExifTool](https://exiftool.org/) is by Phil Harvey. Its modules, embedded
-  in `data/`, are run by the port's interpreter.
-
-Thanks to [RAW-Samples.ch](https://rawsamples.ch/), whose RAW files (metadata
-only) make up our [`rawsamples` test corpus](tests/corpus/README.md), and to
-[julyx10](https://github.com/julyx10), author of
-[Lap](https://github.com/julyx10/lap), for many detailed reports and much
-testing.
+[Sylvain Gargasson](https://github.com/Le-Syl21) created the original
+[exiftool-rs](https://github.com/Le-Syl21/exiftool-rs) project. This fork is
+maintained by [Julian](https://github.com/julund).

@@ -94,7 +94,7 @@ available.
 exiftool-rs becomes a faithful port of Perl ExifTool 13.60: ExifTool's own
 modules, embedded, run by a Perl interpreter written in Rust, with its subs
 and the `exiftool` application ported to Rust one by one. It replaces the
-0.x reimplementation (MIGRATION.md).
+0.x reimplementation (`docs/MIGRATION.md`).
 
 ### Changed
 

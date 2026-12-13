@@ -14,10 +14,20 @@ Read `docs/port/UPGRADING.md` whole before the first command, and
 
 ## 1. Know what changed
 
-Fetch the release into `target/scratch/` and read its `Changes` file, then
-`python3 -I scripts/upgrade_diff.py OLD NEW`. The regenerated data covers the
-tables, their Perl strings, the anonymous subs, the module data and the Lang
-modules. It covers no named sub: every one the release changed or added is
+First, cost the upgrade out before any code moves:
+
+```sh
+gh workflow run parity.yml -f exiftool_version=<new>
+```
+
+`parity.yml` diffs the port against that ExifTool and reports the subs the
+release adds, removes or changes — what the port has to take. It is reported,
+not enforced, and it is the cheapest way to see the size of the job.
+
+Then fetch the release into `target/scratch/` and read its `Changes` file,
+then `python3 -I scripts/upgrade_diff.py OLD NEW`. The regenerated data
+covers the tables, their Perl strings, the anonymous subs, the module data
+and the Lang modules. It covers no named sub: every one the release changed or added is
 ported by hand, and one that is not ported does not exist in the port.
 
 ## 2. Regenerate and port

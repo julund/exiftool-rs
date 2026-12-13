@@ -24,7 +24,9 @@ revision. A new baseline resets the revision to `0`.
   baseline the version names.
 - Turn `CHANGELOG.md`'s `## [Unreleased]` into `## [<version>] - <date>`,
   and leave a fresh empty `## [Unreleased]` above it.
-- Commit on `dev`, push, and let CI pass.
+- Commit on `dev`, push, and let CI pass. **That run is the release**: the
+  tag builds nothing and takes what this run built, so it must exist and be
+  green before step 3.
 
 ## 3. Release it
 
@@ -36,10 +38,11 @@ git tag -a v<version> -m "exiftool-rs <version>"
 git push origin main v<version>
 ```
 
-The tag's run builds every platform, runs the judges, and publishes the
-packages. CI refuses a tag whose commit is not on `main`, whose name does not
-match the crate version, or whose version does not begin with the configured
-baseline.
+The tag's run runs the judges, takes `dev`'s build of the same commit, and
+publishes the packages; it builds nothing itself, so a release is the program
+that passed. CI refuses a tag whose commit is not on `main`, whose name does
+not match the crate version, whose version does not begin with the configured
+baseline, or which has no passing `dev` run to release.
 
 ## 4. After it
 

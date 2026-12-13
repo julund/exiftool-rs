@@ -5,6 +5,24 @@ All notable changes to `exiftool-rs` are documented here, in
 
 ## [Unreleased]
 
+### Changed
+
+- A release tag builds nothing of its own: it takes what `dev`'s run of the
+  same commit built and tested, so a release is the program that passed and a
+  commit is built once. A commit with no passing `dev` run cannot be
+  released, so a release-only correction goes through `dev` like any other
+  change.
+- The judges also run on a push to `dev` that touches `Cargo.lock`, `data/`
+  or `src/`, not on tags alone. Parity is a data gate, and a gate that runs
+  on tags alone reports a regression only once it is already in a release
+  candidate.
+
+### Added
+
+- `docs/port/UPGRADING.md` and the `upgrade` skill begin with
+  `.github/workflows/parity.yml`, which measures what a new ExifTool release
+  would cost the port before any code moves.
+
 ## [13.68.1] - 2026-12-13
 
 ### Added

@@ -17,6 +17,19 @@ make NEW a copy under `target/scratch/` (`rsync -a --exclude=.git`),
 or use a clone read-only. Every perl and port run goes under
 `prlimit --as=4000000000 -- timeout N` (the judge scripts do it).
 
+## 0. Cost it out before any code moves
+
+```sh
+gh workflow run parity.yml -f exiftool_version=NEW
+```
+
+`.github/workflows/parity.yml` measures the port against that ExifTool and
+prints the subs the release adds, removes or changes — the work of sections
+2 and 4 below, before committing to it. It is reported, not enforced, and it
+is the only thing that answers "what would this upgrade cost" without doing
+it. Nothing else in CI runs it: it is dispatch-only, by design, because its
+inputs are pinned and the answer cannot move on its own.
+
 ## 1. Fetch the release and read its diff
 
 ```sh

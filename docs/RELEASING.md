@@ -31,14 +31,23 @@ the ExifTool baseline does not.
 ## Branches
 
 `dev` is the permanent integration branch. Normal development, fixes, and
-ExifTool upgrades are committed there.
+ExifTool upgrades are committed there, and every push to it is built and
+tested by CI.
 
 `main` is release-ready. Do not use it as the day-to-day development branch.
 When `dev` has passed the required checks and is ready to release, merge `dev`
 into `main`. The release commit must be contained in `main` before it is tagged.
 
-After release-only corrections, bring any resulting `main` changes back into
-`dev` so the branches do not diverge.
+A tag builds nothing of its own: it releases `dev`'s run of the same commit,
+so a release is the program that passed and a commit is built once. `main` is
+fast-forwarded from a green `dev`, so both name the same commit and the run
+is found by its sha.
+
+This has one consequence worth stating: **a commit that only ever existed on
+`main` has no `dev` run and cannot be released.** A release-only correction
+goes through `dev` like anything else — which is what `AGENTS.md` already
+requires — and is then fast-forwarded into `main`. After any such correction,
+check that the branches have not diverged.
 
 ## Preparing a release
 
@@ -47,13 +56,17 @@ After release-only corrections, bring any resulting `main` changes back into
 3. Run the tests and parity checks appropriate to the change. ExifTool baseline
    upgrades must satisfy the checks in `port/UPGRADING.md` and
    `port/CLI.md`.
-4. Commit the release preparation on `dev` and let CI pass.
-5. Merge `dev` into `main` without rewriting the tested history.
+4. Commit the release preparation on `dev`, push it, and let its run pass.
+   That run is what the release is made from, so it has to exist and be
+   green before the tag is pushed.
+5. Merge `dev` into `main` without rewriting the tested history
+   (`git merge --ff-only dev`), so the commit is the one `dev` built.
 6. Confirm that `Cargo.toml` contains the exact version being released.
 7. Create an annotated tag named `v<VERSION>` on the release commit, for
    example `v<CRATE_VERSION>`.
-8. Push `main` and the tag. The tag workflow builds, verifies, and publishes
-   the release artifacts.
+8. Push `main` and the tag. The tag workflow runs the judges, takes `dev`'s
+   build of the commit, and publishes the release artifacts; it builds
+   nothing itself.
 
 Useful checks before tagging:
 
@@ -94,13 +107,15 @@ alone; every asset name follows from it.
 CI rejects a release tag when:
 
 - the tag does not point to a commit contained in `main`;
-- the tag name without its leading `v` differs from the crate version; or
+- the tag name without its leading `v` differs from the crate version;
 - the crate's ExifTool version prefix differs from the configured
-  `EXIFTOOL_VERSION` baseline.
+  `EXIFTOOL_VERSION` baseline; or
+- the commit has no passing run on `dev`, so there is no tested build to
+  release.
 
 Tags containing a suffix such as `-rc.1` or `-beta.1` are published as
 pre-releases. A normal version tag publishes a regular release only after the
-build and parity jobs pass.
+judges pass and `dev`'s build of the commit has been taken.
 
 Do not move or reuse a published version tag. Fix the problem on `dev`, choose
 the next appropriate port revision, and run the release workflow again.

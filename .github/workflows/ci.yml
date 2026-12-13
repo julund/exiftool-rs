@@ -2,7 +2,11 @@ name: CI
 
 # `dev` is the permanent integration branch and is checked on every push.
 # `main` remains release-ready: releases run only from version tags whose
-# commit has already been merged to main.
+# commit has already been merged to main. A tag builds nothing of its own —
+# it releases what `dev`'s run of the same commit built and tested, so a
+# release is the program that passed and a commit is built once. `main` is
+# fast-forwarded from a green `dev`, so the two name the same commit; a
+# commit `dev` never ran cannot be released.
 on:
   push:
     branches: [dev]
@@ -24,6 +28,8 @@ env:
 jobs:
   lint:
     runs-on: ubuntu-24.04
+    outputs:
+      data_changed: ${{ steps.changed.outputs.data_changed }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -93,11 +99,45 @@ jobs:
       - name: Clippy (parity auditor)
         run: cargo clippy --release --features parity --all-targets -- -D warnings
 
+      # Whether this push touched what parity measures. Parity is a DATA
+      # gate: a routine `cargo update` took `xml` 1.3 -> 1.4 and cost three
+      # tags of read parity while compiling clean with every test green, and
+      # a gate that runs on tags alone only says so once the regression is
+      # already in a release candidate (parity.yml's header has the story).
+      # So the judges also run on a push that moves the lockfile, the
+      # embedded tables or the port itself.
+      #
+      # GitHub's `paths:` filter is per-workflow, and this workflow's push
+      # carries the release tags too, so the filter is computed here instead.
+      # An absent or all-zero `before` (a new branch, a force push) means the
+      # range cannot be resolved: say changed, so the check fails safe.
+      - name: What this push touched
+        id: changed
+        if: github.event_name == 'push' && github.ref_type != 'tag'
+        run: |
+          before='${{ github.event.before }}'
+          if [ -z "$before" ] || [ "$before" = "0000000000000000000000000000000000000000" ] \
+            || ! git cat-file -e "$before^{commit}" 2>/dev/null; then
+            echo "no usable range from '$before': running the judges"
+            echo "data_changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only "$before" "$GITHUB_SHA")
+          echo "$files"
+          if printf '%s\n' "$files" | grep -Eq '^(Cargo\.lock|data/|src/)'; then
+            echo "data_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "data_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
   # One job per platform. `label` is the platform as a release names it,
   # `<os>-<arch>` with os one of linux, macos, windows and arch one of
   # x86_64, aarch64; it names the build's artifact and its package.
   build:
     needs: lint
+    # A tag builds nothing: the release job below takes what `dev`'s run of
+    # the same commit built and tested.
+    if: github.ref_type != 'tag'
     strategy:
       fail-fast: false
       matrix:
@@ -267,7 +307,7 @@ jobs:
           name: exiftool-rs-${{ matrix.label }}
           path: target/${{ matrix.target }}/release/exiftool-rs${{ runner.os == 'Windows' && '.exe' || '' }}
           if-no-files-found: error
-          # What a tag releases from its own run; kept no longer, as it
+          # What a tag releases, soon after dev's push; kept no longer, as it
           # counts against the account's storage.
           retention-days: 14
 
@@ -285,8 +325,13 @@ jobs:
   # full-modules set runs Perl in that image, with the modules it lacks.
   parity:
     needs: lint
-    # (also run by hand, to try the judges before a tag)
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    # Blocking on a tag; also on a push that moved the lockfile, the tables
+    # or the port (the lint job works out which), and by hand, to try the
+    # judges or to measure drift before a tag.
+    if: >-
+      startsWith(github.ref, 'refs/tags/v')
+      || github.event_name == 'workflow_dispatch'
+      || needs.lint.outputs.data_changed == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -368,11 +413,15 @@ jobs:
   # of every archive, exiftool-rs-<version>-SHA256SUMS.txt, so what is
   # downloaded can be checked before it is unpacked.
   release:
-    needs: [build, parity]
+    # Not `build`: it is skipped on a tag, and a skipped job skips the jobs
+    # that need it. The builds come from `dev`'s run of this commit instead.
+    needs: [lint, parity]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      # To find `dev`'s run of the commit and download what it built.
+      actions: read
 
     steps:
       - uses: actions/checkout@v7
@@ -386,11 +435,34 @@ jobs:
       - name: Fetch the crates
         run: cargo fetch --locked
 
-      - name: Download the builds
-        uses: actions/download-artifact@v8
-        with:
-          pattern: exiftool-rs-*
-          path: ${{ runner.temp }}/artifacts
+      # `dev`'s run of the tagged commit, waited for where it is still going
+      # (a tag pushed with main starts nothing on dev, but a tag pushed right
+      # after dev races its run), and the programs it built. A commit dev
+      # never ran, or whose run failed, is not released: a release-only
+      # commit made straight on main has no dev run, so corrections go
+      # through dev, as AGENTS.md requires.
+      - name: Take dev's build of the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in $(seq 1 18); do
+            run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml \
+              --branch dev --event push --commit "$GITHUB_SHA" --limit 1 \
+              --json databaseId --jq '.[0].databaseId')
+            [ -n "$run" ] && break
+            sleep 10
+          done
+          if [ -z "$run" ]; then
+            echo "::error::$GITHUB_SHA has no run on dev: push dev, then main and the tag"
+            exit 1
+          fi
+          if ! gh run watch "$run" --repo "$GITHUB_REPOSITORY" --exit-status --interval 30 > /dev/null; then
+            echo "::error::dev's run $run of $GITHUB_SHA didn't pass"
+            exit 1
+          fi
+          echo "releasing what dev's run $run built"
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" \
+            --pattern 'exiftool-rs-*' --dir "$RUNNER_TEMP/artifacts"
 
       # gh uploads the files to a draft and publishes it after, as an
       # immutable release has to be made.

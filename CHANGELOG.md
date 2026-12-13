@@ -14,6 +14,12 @@ All notable changes to `exiftool-rs` are documented here, in
 
 ### Changed
 
+- A release publishes one archive per platform,
+  `exiftool-rs-<version>-<os>-<arch>.zip` on Windows and `.tar.gz` elsewhere,
+  each holding the program, `NOTICES.txt` and `LICENSE`, with
+  `exiftool-rs-<version>-SHA256SUMS.txt` beside them. The platform in a name
+  is now `<os>-<arch>` (`windows-x86_64`, `macos-aarch64`) rather than a Rust
+  target triple, the same naming the other projects here use.
 - The guide for AI assistants is `AGENTS.md`, the name every assistant reads,
   instead of `CLAUDE.md`. It also states the branch to commit to, the
   changelog entry each change owes, and that the project is written for no

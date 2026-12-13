@@ -93,6 +93,9 @@ jobs:
       - name: Clippy (parity auditor)
         run: cargo clippy --release --features parity --all-targets -- -D warnings
 
+  # One job per platform. `label` is the platform as a release names it,
+  # `<os>-<arch>` with os one of linux, macos, windows and arch one of
+  # x86_64, aarch64; it names the build's artifact and its package.
   build:
     needs: lint
     strategy:
@@ -107,7 +110,7 @@ jobs:
             label: linux-aarch64
           - os: macos-latest
             target: aarch64-apple-darwin
-            label: macos-arm64
+            label: macos-aarch64
           - os: macos-latest
             target: x86_64-apple-darwin
             label: macos-x86_64
@@ -253,12 +256,12 @@ jobs:
           "$bin" -charset filename=utf8 -o 'wïn/nëw/' "$f"
           test -f 'wïn/nëw/Ünïcödé 日本.jpg'
 
-      # The program as it is, unsigned and in no archive: a release publishes
-      # it under its version and target (the release job below).
+      # The program as it is, unsigned: a release packs it under its version
+      # and platform (the release job below).
       - name: Upload the CLI
         uses: actions/upload-artifact@v7
         with:
-          name: exiftool-rs-${{ matrix.target }}
+          name: exiftool-rs-${{ matrix.label }}
           path: target/${{ matrix.target }}/release/exiftool-rs${{ runner.os == 'Windows' && '.exe' || '' }}
           if-no-files-found: error
           # What a tag releases from its own run; kept no longer, as it
@@ -355,10 +358,12 @@ jobs:
             exit 1
           fi
 
-  # A release is one file per platform, exiftool-rs-<version>-<target>[.exe],
-  # the licences of what's built into them, exiftool-rs-<version>-NOTICES.txt,
-  # and the sha256 of each, exiftool-rs-<version>-SHA256SUMS.txt: bare files
-  # a program that runs exiftool-rs can download and check as they are.
+  # A release is one archive per platform,
+  # exiftool-rs-<version>-<os>-<arch>.zip on Windows and .tar.gz elsewhere,
+  # each holding the program, the licences of what is built into it
+  # (NOTICES.txt) and this project's own licence, and beside them the sha256
+  # of every archive, exiftool-rs-<version>-SHA256SUMS.txt, so what is
+  # downloaded can be checked before it is unpacked.
   release:
     needs: [build, parity]
     if: startsWith(github.ref, 'refs/tags/v')
@@ -391,19 +396,33 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
+          set -eu
           version=${TAG#v}
           out=$RUNNER_TEMP/release
           mkdir -p "$out"
+          # The licences of what is built into the programs, made once and
+          # put into every archive beside this project's own licence.
+          bash scripts/notices.sh > "$RUNNER_TEMP/NOTICES.txt"
           for dir in "$RUNNER_TEMP"/artifacts/exiftool-rs-*; do
-            target=${dir##*/exiftool-rs-}
-            for program in "$dir"/exiftool-rs*; do
-              case $program in
-                *.exe) cp "$program" "$out/exiftool-rs-$version-$target.exe" ;;
-                *) cp "$program" "$out/exiftool-rs-$version-$target" ;;
-              esac
-            done
+            platform=${dir##*/exiftool-rs-}
+            stage=$RUNNER_TEMP/stage/$platform
+            mkdir -p "$stage"
+            cp "$RUNNER_TEMP/NOTICES.txt" LICENSE "$stage/"
+            case $platform in
+              windows-*)
+                cp "$dir/exiftool-rs.exe" "$stage/"
+                ( cd "$stage" && zip -q -X "$out/exiftool-rs-$version-$platform.zip" \
+                    exiftool-rs.exe NOTICES.txt LICENSE )
+                ;;
+              *)
+                cp "$dir/exiftool-rs" "$stage/"
+                # Artifacts come back without the executable bit.
+                chmod +x "$stage/exiftool-rs"
+                tar -czf "$out/exiftool-rs-$version-$platform.tar.gz" \
+                  -C "$stage" exiftool-rs NOTICES.txt LICENSE
+                ;;
+            esac
           done
-          bash scripts/notices.sh > "$out/exiftool-rs-$version-NOTICES.txt"
           cd "$out"
           sha256sum exiftool-rs-* > "exiftool-rs-$version-SHA256SUMS.txt"
           cat "exiftool-rs-$version-SHA256SUMS.txt"

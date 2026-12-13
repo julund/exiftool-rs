@@ -66,6 +66,26 @@ git status --short
 The worktree should be clean, and `HEAD` should be the intended release commit
 on `main`.
 
+## What a release publishes
+
+One archive per platform, named
+
+```text
+exiftool-rs-<version>-<os>-<arch>.<ext>
+```
+
+with `os` one of `linux`, `macos` or `windows`, `arch` one of `x86_64` or
+`aarch64`, and `ext` `zip` on Windows and `tar.gz` elsewhere. Each archive
+holds three files at its root: the program (`exiftool-rs`, `.exe` on
+Windows), `NOTICES.txt` with the licences of everything built into it, and
+`LICENSE`.
+
+Beside the archives is `exiftool-rs-<version>-SHA256SUMS.txt`, the sha256 of
+each, so a download can be checked before it is unpacked.
+
+Releases are immutable, so a program that runs exiftool-rs pins the version
+alone; every asset name follows from it.
+
 ## CI release rules
 
 CI rejects a release tag when:

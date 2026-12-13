@@ -5,6 +5,8 @@ All notable changes to `exiftool-rs` are documented here, in
 
 ## [Unreleased]
 
+## [13.68.2] - 2026-12-13
+
 ### Removed
 
 - The `macos-x86_64` build and release archive. Apple sold its last Intel

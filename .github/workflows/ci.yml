@@ -117,6 +117,9 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             label: windows-x86_64
+          - os: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            label: windows-aarch64
 
     runs-on: ${{ matrix.os }}
     name: ${{ matrix.label }}
@@ -398,6 +401,9 @@ jobs:
         run: |
           set -eu
           version=${TAG#v}
+          previous=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1 \
+            --exclude-drafts --json tagName --jq '.[0].tagName')
+          notes="**Full Changelog**: [$previous...$TAG](https://github.com/$GITHUB_REPOSITORY/compare/$previous...$TAG)  "
           out=$RUNNER_TEMP/release
           mkdir -p "$out"
           # The licences of what is built into the programs, made once and
@@ -430,5 +436,5 @@ jobs:
           prerelease=()
           [[ $TAG == *-* ]] && prerelease=(--prerelease)
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "exiftool-rs $version" --generate-notes "${prerelease[@]}" \
+            --title "exiftool-rs $version" --notes "$notes" "${prerelease[@]}" \
             exiftool-rs-*

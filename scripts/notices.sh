@@ -75,8 +75,13 @@ cargo tree --locked -e normal,no-proc-macro --target all --prefix none -f '{p}|{
 			exit 1
 		fi
 		files=()
+		found=""
 		for file in "$dir"/LICENSE* "$dir"/LICENCE* "$dir"/license* "$dir"/COPYING* "$dir"/UNLICENSE*; do
-			[ -f "$file" ] && files+=("$file")
+			if [ -f "$file" ]; then files+=("$file"); found=1; fi
 		done
-		section "The Rust crate $name $crate_version: ${licence:-as its source says}" "${files[@]}"
+		if [ -n "$found" ]; then
+			section "The Rust crate $name $crate_version: ${licence:-as its source says}" "${files[@]}"
+		else
+			section "The Rust crate $name $crate_version: ${licence:-as its source says}"
+		fi
 	done

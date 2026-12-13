@@ -46,7 +46,8 @@ baseline.
 Bring any release-only correction on `main` back into `dev`, and switch back
 to `dev`. Check the release's assets are the ones
 `docs/RELEASING.md` describes, one archive per platform with the notices in
-it, and the sums beside them.
+it, and the sums beside them. Its description is only the `Full Changelog`
+link from the previous published tag to this one.
 
 A release that went wrong is not re-tagged: fix it on `dev` and release the
 next port revision.

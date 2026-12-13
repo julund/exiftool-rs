@@ -83,6 +83,9 @@ Windows), `NOTICES.txt` with the licences of everything built into it, and
 Beside the archives is `exiftool-rs-<version>-SHA256SUMS.txt`, the sha256 of
 each, so a download can be checked before it is unpacked.
 
+The release description contains only a `Full Changelog` comparison link from
+the previous published tag to this one.
+
 Releases are immutable, so a program that runs exiftool-rs pins the version
 alone; every asset name follows from it.
 

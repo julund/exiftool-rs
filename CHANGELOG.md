@@ -7,6 +7,7 @@ All notable changes to `exiftool-rs` are documented here, in
 
 ### Added
 
+- A native Windows ARM64 build and release archive beside Windows x86_64.
 - Two skills for the repository's own procedures, in `.claude/skills/`:
   `upgrade` moves the port to a new Perl ExifTool release, and `release` cuts
   a version. They are plain Markdown, so an assistant whose harness does not
@@ -14,6 +15,8 @@ All notable changes to `exiftool-rs` are documented here, in
 
 ### Changed
 
+- Release descriptions contain only a `Full Changelog` comparison link from
+  the previous published tag to the new one.
 - A release publishes one archive per platform,
   `exiftool-rs-<version>-<os>-<arch>.zip` on Windows and `.tar.gz` elsewhere,
   each holding the program, `NOTICES.txt` and `LICENSE`, with
@@ -24,6 +27,11 @@ All notable changes to `exiftool-rs` are documented here, in
   instead of `CLAUDE.md`. It also states the branch to commit to, the
   changelog entry each change owes, and that the project is written for no
   particular application that runs it.
+
+### Fixed
+
+- `scripts/notices.sh` is executable after checkout and handles crates without
+  licence files under macOS's Bash 3.2 strict unset-variable checking.
 
 ## [13.68.0] - 2026-12-12
 

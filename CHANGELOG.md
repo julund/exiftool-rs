@@ -29,6 +29,11 @@ All notable changes to `exiftool-rs` are documented here, in
 
 ### Added
 
+- A failing parity job keeps what the judges saw: every test script's own
+  stdout and stderr from `target/suite/out`, its per-script counts, and the
+  three summaries. The steps print which script or image went wrong but not
+  what the port produced instead, which is the thing a regression is fixed
+  from.
 - `docs/port/UPGRADING.md` and the `upgrade` skill begin with
   `.github/workflows/parity.yml`, which measures what a new ExifTool release
   would cost the port before any code moves.

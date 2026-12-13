@@ -401,6 +401,32 @@ jobs:
             exit 1
           fi
 
+      # What a failing judge knew. The steps above print their totals and
+      # which script or image went wrong; what they do not print is what the
+      # port actually produced, and that is the thing needed to fix it.
+      # run_suite.sh keeps every test script's own stdout and stderr under
+      # target/suite/out, and its per-script counts in results.txt, so a
+      # regression is read as the assertion that failed rather than as a
+      # count that moved.
+      #
+      # Not target/images/perl and port: those hold every test image dumped
+      # twice over, which is far too much to keep for every red run.
+      # compare_images.sh names the files that differ, and they can be
+      # dumped again from the two trees.
+      - if: failure()
+        name: What the judges saw
+        uses: actions/upload-artifact@v7
+        with:
+          name: judge-output
+          path: |
+            target/suite.txt
+            target/images.txt
+            target/cli.txt
+            target/suite/results.txt
+            target/suite/out
+          if-no-files-found: warn
+          retention-days: 14
+
   # A release is one archive per platform,
   # exiftool-rs-<version>-<os>-<arch>.zip on Windows and .tar.gz elsewhere,
   # each holding the program, the licences of what is built into it

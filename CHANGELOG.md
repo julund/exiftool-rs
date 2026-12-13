@@ -1,6 +1,23 @@
 # Changelog
 
-All notable changes to `exiftool-rs` are documented here.
+All notable changes to `exiftool-rs` are documented here, in
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) form.
+
+## [Unreleased]
+
+### Added
+
+- Two skills for the repository's own procedures, in `.claude/skills/`:
+  `upgrade` moves the port to a new Perl ExifTool release, and `release` cuts
+  a version. They are plain Markdown, so an assistant whose harness does not
+  load skills reads and follows them.
+
+### Changed
+
+- The guide for AI assistants is `AGENTS.md`, the name every assistant reads,
+  instead of `CLAUDE.md`. It also states the branch to commit to, the
+  changelog entry each change owes, and that the project is written for no
+  particular application that runs it.
 
 ## [13.68.0] - 2026-12-12
 

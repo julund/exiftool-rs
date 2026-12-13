@@ -5,6 +5,8 @@ All notable changes to `exiftool-rs` are documented here, in
 
 ## [Unreleased]
 
+## [13.68.1] - 2026-12-13
+
 ### Added
 
 - A native Windows ARM64 build and release archive beside Windows x86_64.

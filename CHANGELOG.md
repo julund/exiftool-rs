@@ -5,6 +5,16 @@ All notable changes to `exiftool-rs` are documented here, in
 
 ## [Unreleased]
 
+### Removed
+
+- The `macos-x86_64` build and release archive. Apple sold its last Intel
+  Mac in 2023 and macOS 27 dropped the architecture, and the only way to
+  build it here was to cross-build on an arm64 runner, which cannot run what
+  it produces: its tests were skipped, so it was the one program released
+  without ever having been run. A program that derives asset names from the
+  version will no longer find `exiftool-rs-<version>-macos-x86_64.tar.gz`.
+  Building on an Intel Mac still works; it is not built or published here.
+
 ### Changed
 
 - A release tag builds nothing of its own: it takes what `dev`'s run of the

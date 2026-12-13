@@ -87,11 +87,23 @@ One archive per platform, named
 exiftool-rs-<version>-<os>-<arch>.<ext>
 ```
 
-with `os` one of `linux`, `macos` or `windows`, `arch` one of `x86_64` or
-`aarch64`, and `ext` `zip` on Windows and `tar.gz` elsewhere. Each archive
-holds three files at its root: the program (`exiftool-rs`, `.exe` on
-Windows), `NOTICES.txt` with the licences of everything built into it, and
-`LICENSE`.
+with `ext` `zip` on Windows and `tar.gz` elsewhere, for these five
+platforms:
+
+```text
+linux-x86_64  linux-aarch64  macos-aarch64  windows-x86_64  windows-aarch64
+```
+
+Each archive holds three files at its root: the program (`exiftool-rs`,
+`.exe` on Windows), `NOTICES.txt` with the licences of everything built into
+it, and `LICENSE`.
+
+There is no `macos-x86_64`: Apple sold its last Intel Mac in 2023 and macOS
+27 dropped the architecture, and the only way to build it here was to
+cross-build on an arm64 runner, which cannot run the binary it produces — so
+the one platform whose program was never tested is the one no longer
+released. Nothing stops `cargo build` on an Intel Mac; it simply is not
+built or published here.
 
 Beside the archives is `exiftool-rs-<version>-SHA256SUMS.txt`, the sha256 of
 each, so a download can be checked before it is unpacked.
